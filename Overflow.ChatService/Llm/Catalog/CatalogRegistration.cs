@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Overflow.ChatService.Data;
+using Overflow.ChatService.Llm.Ollama;
 using Overflow.ChatService.Options;
 
 namespace Overflow.ChatService.Llm.Catalog;
@@ -17,6 +18,8 @@ public static class CatalogRegistration
         services.AddHostedService(sp => sp.GetRequiredService<ModelSnapshotRefresher>());
         services.AddSingleton<IModelSnapshotRefresh>(sp => sp.GetRequiredService<ModelSnapshotRefresher>());
         services.AddScoped<ModelCatalog>();
+        services.AddSingleton<IOllamaAdmin, OllamaAdminClient>();
+        services.AddSingleton<ModelPullService>();
         return services;
     }
 

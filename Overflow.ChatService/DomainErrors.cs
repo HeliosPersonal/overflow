@@ -1,6 +1,6 @@
 namespace Overflow.ChatService;
 
-public enum ChatErrorKind { Validation, NotFound, Conflict, RateLimited }
+public enum ChatErrorKind { Validation, NotFound, Conflict, RateLimited, Unavailable }
 
 public sealed record ChatError(ChatErrorKind Kind, string Code, string Message, TimeSpan? RetryAfter = null);
 
@@ -21,6 +21,9 @@ public static class DomainErrors
     public static readonly ChatError ModelExists = new(ChatErrorKind.Conflict, "model_exists", "A model with this id already exists.");
     public static readonly ChatError ModelConflict = new(ChatErrorKind.Conflict, "model_conflict", "The model was changed by someone else. Reload and try again.");
     public static readonly ChatError ModelIsDefault = new(ChatErrorKind.Validation, "model_is_default", "The default model cannot be disabled, hidden or deleted. Choose another default first.");
+    public static readonly ChatError PullInProgress = new(ChatErrorKind.Conflict, "pull_in_progress", "This model is already being pulled.");
+    public static readonly ChatError ModelStillEnabled = new(ChatErrorKind.Validation, "model_enabled", "Disable the model in the catalog before deleting its weights.");
+    public static readonly ChatError OllamaUnavailable = new(ChatErrorKind.Unavailable, "ollama_unavailable", "Ollama is not reachable right now.");
     public static readonly ChatError ModelDefaultInvalid = new(ChatErrorKind.Validation, "model_default_invalid", "The default model must be enabled and visible to everyone.");
 
     public static ChatError ModelInvalid(string message) => new(ChatErrorKind.Validation, "model_invalid", message);

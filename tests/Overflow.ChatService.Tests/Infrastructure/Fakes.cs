@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Overflow.ChatService.Infrastructure;
 using Overflow.ChatService.Llm;
+using Overflow.ChatService.Llm.Ollama;
 using Overflow.ChatService.Llm.Search;
 using Overflow.ChatService.Options;
 
@@ -194,4 +195,52 @@ public sealed class FakeSnapshotRefresh : Overflow.ChatService.Llm.Catalog.IMode
         Calls++;
         return Task.CompletedTask;
     }
+}
+
+public sealed class FakeOllamaAdmin : IOllamaAdmin
+{
+    public List<OllamaModelInfo> Installed { get; set; } = [];
+    public bool ThrowOnList { get; set; }
+    public bool ThrowOnPull { get; set; }
+    public List<string> Deleted { get; } = [];
+    public List<PullProgress> Progress { get; set; } = [new("pulling manifest", 0, 0), new("downloading", 50, 100), new("success", 100, 100)];
+
+    /// <summary>Awaited inside the pull stream (lets tests keep a pull "running").</summary>
+    public Func<CancellationToken, Task>? OnPull { get; set; }
+
+    public Task<IReadOnlyList<OllamaModelInfo>> ListInstalledAsync(CancellationToken ct) =>
+        ThrowOnList ? throw new HttpRequestException("ollama down") : Task.FromResult<IReadOnlyList<OllamaModelInfo>>(Installed);
+
+    public async IAsyncEnumerable<PullProgress> PullAsync(string name, [EnumeratorCancellation] CancellationToken ct)
+    {
+        if (OnPull is not null)
+        {
+            await OnPull(ct);
+        }
+
+        if (ThrowOnPull)
+        {
+            throw new HttpRequestException("pull failed");
+        }
+
+        foreach (var p in Progress)
+        {
+            yield return p;
+        }
+    }
+
+    public Task DeleteAsync(string name, CancellationToken ct)
+    {
+        Deleted.Add(name);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeHostLifetime : Microsoft.Extensions.Hosting.IHostApplicationLifetime
+{
+    private readonly CancellationTokenSource _stopping = new();
+    public CancellationToken ApplicationStarted => CancellationToken.None;
+    public CancellationToken ApplicationStopping => _stopping.Token;
+    public CancellationToken ApplicationStopped => CancellationToken.None;
+    public void StopApplication() => _stopping.Cancel();
 }

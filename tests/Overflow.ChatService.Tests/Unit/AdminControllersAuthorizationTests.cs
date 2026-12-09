@@ -9,6 +9,7 @@ public class AdminControllersAuthorizationTests
 {
     [Theory]
     [InlineData(typeof(AdminModelsController))]
+    [InlineData(typeof(AdminOllamaController))]
     public void AdminControllers_RequireTheAdminRole_AndAFullAccount(Type controller)
     {
         var authorize = controller.GetCustomAttribute<AuthorizeAttribute>();
