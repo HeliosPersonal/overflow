@@ -64,6 +64,38 @@ public class ModelPullServiceTests(PostgresFixture pg)
     }
 
     [DockerFact]
+    public async Task Pull_WhoseStreamEndsWithoutSuccess_EndsFailed_WithASafeMessage()
+    {
+        await Reset();
+        var (service, ollama) = Create();
+        ollama.Progress = [new("pulling manifest", 0, 0), new("downloading", 50, 100)];
+
+        await service.StartAsync("m:1", default);
+        await service.RunOf("m:1")!;
+
+        await using var db = pg.CreateModelsDbContext();
+        var pull = await db.Pulls.AsNoTracking().SingleAsync();
+        Assert.Equal(ModelPullStatus.Failed, pull.Status);
+        Assert.Equal("The pull did not finish successfully. Check the Ollama logs.", pull.Error);
+    }
+
+    [DockerFact]
+    public async Task Pull_OfAnAlreadyInstalledModel_WithNoSizes_EndsCompleted()
+    {
+        await Reset();
+        var (service, ollama) = Create();
+        ollama.Progress = [new("pulling manifest", 0, 0), new("success", 0, 0)];
+
+        await service.StartAsync("m:1", default);
+        await service.RunOf("m:1")!;
+
+        await using var db = pg.CreateModelsDbContext();
+        var pull = await db.Pulls.AsNoTracking().SingleAsync();
+        Assert.Equal(ModelPullStatus.Completed, pull.Status);
+        Assert.Null(pull.Error);
+    }
+
+    [DockerFact]
     public async Task SecondPull_OfTheSameModel_WhileRunning_IsRejected()
     {
         await Reset();

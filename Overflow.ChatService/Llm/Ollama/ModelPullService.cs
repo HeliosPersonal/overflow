@@ -95,8 +95,10 @@ public sealed class ModelPullService(
         {
             var lastWrite = time.GetTimestamp();
             PullProgress? unwritten = null;
+            string? lastStatus = null;
             await foreach (var progress in ollama.PullAsync(name, stopping))
             {
+                lastStatus = progress.Status;
                 if (time.GetElapsedTime(lastWrite) < WriteEvery)
                 {
                     unwritten = progress;
@@ -115,7 +117,16 @@ public sealed class ModelPullService(
             }
 
             await StopHeartbeatAsync();
-            await FinishAsync(name, ModelPullStatus.Completed, null);
+            // Ollama signals a finished pull with a final "success" status; a stream that just ends is not one.
+            if (string.Equals(lastStatus, "success", StringComparison.OrdinalIgnoreCase))
+            {
+                await FinishAsync(name, ModelPullStatus.Completed, null);
+            }
+            else
+            {
+                logger.LogWarning("Pull of {Model} ended without success (last status: {Status})", name, lastStatus);
+                await FinishAsync(name, ModelPullStatus.Failed, "The pull did not finish successfully. Check the Ollama logs.");
+            }
         }
         catch (OperationCanceledException)
         {
