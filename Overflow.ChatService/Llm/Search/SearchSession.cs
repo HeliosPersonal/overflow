@@ -67,9 +67,14 @@ public sealed class SearchSession
         return false;
     }
 
-    public bool TryGetCallById(string? callId, out SearchCall call)
+    /// <summary>
+    /// Finds the call recorded under <paramref name="callId"/>. When several calls share an id (duplicate provider ids,
+    /// or none at all: null and empty are the same key), <paramref name="ordinal"/> picks the n-th of them in call order.
+    /// </summary>
+    public bool TryGetCallById(string? callId, int ordinal, out SearchCall call)
     {
-        var found = callId is null ? null : _calls.Find(c => c.CallId == callId);
+        var key = callId ?? "";
+        var found = _calls.Where(c => (c.CallId ?? "") == key).Skip(ordinal).FirstOrDefault();
         call = found!;
         return found is not null;
     }

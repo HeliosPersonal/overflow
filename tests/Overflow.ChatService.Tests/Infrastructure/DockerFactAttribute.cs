@@ -14,6 +14,18 @@ public sealed class DockerFactAttribute : FactAttribute
     }
 }
 
+/// <summary>A [Theory] that is skipped (and reported as skipped) when Docker is unavailable.</summary>
+public sealed class DockerTheoryAttribute : TheoryAttribute
+{
+    public DockerTheoryAttribute()
+    {
+        if (!DockerAvailability.IsAvailable)
+        {
+            Skip = "Docker is not available: integration test skipped";
+        }
+    }
+}
+
 public static class DockerAvailability
 {
     public static readonly bool IsAvailable = Check();
