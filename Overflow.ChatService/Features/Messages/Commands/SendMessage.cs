@@ -6,12 +6,13 @@ using Overflow.ChatService.Data;
 using Overflow.ChatService.Features.Messages.Generation;
 using Overflow.ChatService.Infrastructure;
 using Overflow.ChatService.Llm;
+using Overflow.ChatService.Llm.Search;
 using Overflow.ChatService.Models;
 using Overflow.ChatService.Options;
 
 namespace Overflow.ChatService.Features.Messages.Commands;
 
-public record SendMessageCommand(string UserId, Guid TopicId, string Content, string? ModelId)
+public record SendMessageCommand(string UserId, Guid TopicId, string Content, string? ModelId, bool WebSearch = false)
     : ICommand<Result<IAsyncEnumerable<ChatStreamEvent>, ChatError>>;
 
 public class SendMessageHandler(
@@ -21,7 +22,8 @@ public class SendMessageHandler(
     IGenerationLock generationLock,
     GenerationRunner runner,
     IOptions<ChatServiceOptions> options,
-    TimeProvider time) : IRequestHandler<SendMessageCommand, Result<IAsyncEnumerable<ChatStreamEvent>, ChatError>>
+    TimeProvider time,
+    ISearchSessionFactory searchSessions) : IRequestHandler<SendMessageCommand, Result<IAsyncEnumerable<ChatStreamEvent>, ChatError>>
 {
     public async Task<Result<IAsyncEnumerable<ChatStreamEvent>, ChatError>> Handle(
         SendMessageCommand request, CancellationToken cancellationToken)
@@ -52,6 +54,11 @@ public class SendMessageHandler(
             return DomainErrors.UnknownModel;
         }
 
+        if (request.WebSearch && !model.SupportsTools)
+        {
+            return DomainErrors.ToolsNotSupported;
+        }
+
         // Lock first so a rejected concurrent request (409) does not burn rate-limit quota.
         var lease = await generationLock.TryAcquireAsync(request.UserId, cancellationToken);
         if (lease is null)
@@ -80,12 +87,14 @@ public class SendMessageHandler(
             topic.DefaultModelId = modelId;
             await db.SaveChangesAsync(cancellationToken); // user message survives even if the LLM fails
 
-            var context = ContextBuilder.Build([.. history, userMessage], opts.SystemPrompt, model.ContextWindow, opts.ReserveTokens);
+            var systemPrompt = request.WebSearch ? $"{opts.SystemPrompt}\n\n{WebSearchPrompt.Suffix}" : opts.SystemPrompt;
+            var context = ContextBuilder.Build([.. history, userMessage], systemPrompt, model.ContextWindow, opts.ReserveTokens);
             var generation = new GenerationRequest(
                 topic.Id, request.UserId, modelId, userMessage.Id,
                 IsRegenerate: false,
                 IsFirstExchange: history.All(m => m.Role != MessageRole.Assistant),
-                Context: context);
+                Context: context,
+                Search: request.WebSearch ? searchSessions.Create(request.UserId) : null);
 
             return Result.Success<IAsyncEnumerable<ChatStreamEvent>, ChatError>(
                 LeasedStream.Create(lease, once => runner.RunAsync(generation, once, cancellationToken)));

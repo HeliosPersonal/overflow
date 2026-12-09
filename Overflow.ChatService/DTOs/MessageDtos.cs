@@ -19,8 +19,8 @@ public record MessageDto(
     IReadOnlyList<MessageSourceDto>? Sources = null,
     IReadOnlyList<string>? SearchQueries = null);
 
-public record SendMessageDto(string Content, string? ModelId);
+public record SendMessageDto(string Content, string? ModelId, bool WebSearch = false);
 
-public record RegenerateDto(string? ModelId);
+public record RegenerateDto(string? ModelId, bool WebSearch = false);
 
 public record RateMessageDto(ChatRating? Rating);
