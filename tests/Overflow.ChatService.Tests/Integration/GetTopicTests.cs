@@ -14,7 +14,7 @@ public class GetTopicTests(PostgresFixture pg)
     private async Task<TopicDto> Create(string user)
     {
         await using var db = pg.CreateDbContext();
-        var result = await new CreateTopicHandler(db, _models, new FakePublisher(), TimeProvider.System)
+        var result = await new CreateTopicHandler(db, _models, new FakePublisher(), Microsoft.Extensions.Options.Options.Create(new Overflow.ChatService.Options.ChatServiceOptions()), TimeProvider.System)
             .Handle(new CreateTopicCommand(user, null), default);
         return result.Value;
     }

@@ -4,7 +4,7 @@ Infisical (https://eu.infisical.com) is the source of truth for runtime secrets.
 
 Related: [Keycloak](./KEYCLOAK_SETUP.md) · [Google sign-in](./GOOGLE_AUTH_SETUP.md) · [Infrastructure](./INFRASTRUCTURE.md) · [Terraform](../terraform/README.md)
 
-**Naming:** `SCREAMING_SNAKE_CASE`. A double underscore (`__`) is a section separator: `CONNECTION_STRINGS__CHAT_DB` binds to `ConnectionStrings:CHAT_DB` in .NET. Config keys are case-insensitive.
+**Naming:** `SCREAMING_SNAKE_CASE`. A double underscore (`__`) is a section separator. `InfisicalSecretKeys.ToConfigurationKey` (in `Overflow.Common`) splits each `__`-separated segment on `_` and PascalCases the words, so `CONNECTION_STRINGS__CHAT_DB` becomes `ConnectionStrings:ChatDb` in .NET. Config keys are case-insensitive, so `GetConnectionString("chatDb")` resolves it.
 
 ## How Secrets Flow
 
@@ -60,7 +60,8 @@ Do not move or rename these. The folder already exists and is synced to GitHub.
 | `CONNECTION_STRINGS__PROFILE_DB` | profile-svc |
 | `CONNECTION_STRINGS__STAT_DB` | stats-svc |
 | `CONNECTION_STRINGS__ESTIMATION_DB` | estimation-svc |
-| `CONNECTION_STRINGS__REDIS` | estimation-svc |
+| `CONNECTION_STRINGS__CHAT_DB` | chat-svc. Value: `<postgres host/credentials>;Database=staging_chats` in staging, `Database=production_chats` in production (same host and password pattern as `CONNECTION_STRINGS__PROFILE_DB`) |
+| `CONNECTION_STRINGS__REDIS` | estimation-svc, chat-svc, and stats-svc (FusionCache L2 and backplane; staging and production read the `redis` connection string) |
 
 These duplicate what Terraform writes to `overflow-infra-config`. They act as a fallback if the ConfigMap is stale.
 

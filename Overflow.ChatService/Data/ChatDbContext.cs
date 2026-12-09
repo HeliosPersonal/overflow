@@ -37,7 +37,8 @@ public class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbContext(
         {
             e.Property(m => m.Role).HasConversion<string>().HasMaxLength(16);
             e.Property(m => m.Status).HasConversion<string>().HasMaxLength(16);
-            e.Property(m => m.Rating).HasConversion<string>().HasMaxLength(8);
+            // Optimistic concurrency: competing rating updates fail instead of publishing a stale Previous.
+            e.Property(m => m.Rating).HasConversion<string>().HasMaxLength(8).IsConcurrencyToken();
             e.Property(m => m.ModelId).HasMaxLength(100);
 
             e.HasIndex(m => new { m.TopicId, m.CreatedAt });

@@ -17,7 +17,7 @@ public class TopicHandlersTests(PostgresFixture pg)
     private async Task<TopicDto> Create(string user, string? modelId = null, FakePublisher? publisher = null)
     {
         await using var db = pg.CreateDbContext();
-        var result = await new CreateTopicHandler(db, _models, publisher ?? new FakePublisher(), TimeProvider.System)
+        var result = await new CreateTopicHandler(db, _models, publisher ?? new FakePublisher(), Microsoft.Extensions.Options.Options.Create(new Overflow.ChatService.Options.ChatServiceOptions()), TimeProvider.System)
             .Handle(new CreateTopicCommand(user, modelId), default);
         return result.Value;
     }
@@ -37,7 +37,7 @@ public class TopicHandlersTests(PostgresFixture pg)
     public async Task Create_RejectsUnknownModel()
     {
         await using var db = pg.CreateDbContext();
-        var result = await new CreateTopicHandler(db, _models, new FakePublisher(), TimeProvider.System)
+        var result = await new CreateTopicHandler(db, _models, new FakePublisher(), Microsoft.Extensions.Options.Options.Create(new Overflow.ChatService.Options.ChatServiceOptions()), TimeProvider.System)
             .Handle(new CreateTopicCommand(NewUser(), "nope"), default);
         Assert.Equal(DomainErrors.UnknownModel, result.Error);
     }
@@ -188,5 +188,25 @@ public class TopicHandlersTests(PostgresFixture pg)
             new[] { byTitle.Id, byMessage.Id }.OrderBy(x => x),
             result.Items.Select(t => t.Id).OrderBy(x => x));
         Assert.Null(result.NextCursor);
+    }
+
+    [DockerFact]
+    public async Task Create_EnforcesPerUserTopicCap()
+    {
+        var user = NewUser();
+        var options = Microsoft.Extensions.Options.Options.Create(new Overflow.ChatService.Options.ChatServiceOptions { MaxTopicsPerUser = 2 });
+        async Task<CSharpFunctionalExtensions.Result<TopicDto, ChatError>> CreateWith(string u)
+        {
+            await using var db = pg.CreateDbContext();
+            return await new CreateTopicHandler(db, _models, new FakePublisher(), options, TimeProvider.System)
+                .Handle(new CreateTopicCommand(u, null), default);
+        }
+
+        Assert.True((await CreateWith(user)).IsSuccess);
+        Assert.True((await CreateWith(user)).IsSuccess);
+        var third = await CreateWith(user);
+
+        Assert.Equal(DomainErrors.TopicLimitReached, third.Error);
+        Assert.True((await CreateWith(NewUser())).IsSuccess); // other users unaffected
     }
 }

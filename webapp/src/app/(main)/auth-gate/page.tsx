@@ -12,11 +12,12 @@ import {Separator} from '@heroui/react';
 import {Button} from '@/components/ui/Button';
 import {TextInput} from '@/components/ui/Field';
 import {Surface} from "@/components/ui/Surface";
+import {safeCallbackUrl} from '@/lib/safe-callback';
 
 export default function AuthGatePage() {
     const searchParams = useSearchParams();
     const router = useRouter();
-    const callbackUrl = searchParams.get("callbackUrl") || '/';
+    const callbackUrl = safeCallbackUrl(searchParams.get("callbackUrl"));
     const [name, setName] = useState('');
     // Random starter face is picked after mount: a random useState initializer renders a different
     // avatar on the server and the client (hydration mismatch).

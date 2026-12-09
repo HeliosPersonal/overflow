@@ -1,5 +1,6 @@
 'use client';
 
+import {safeCallbackUrl} from '@/lib/safe-callback';
 import { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import {Button} from '@/components/ui/Button';
@@ -40,7 +41,7 @@ export default function GoogleSignInButton({ callbackUrl = '/', label = 'Continu
     const handleGoogleSignIn = async () => {
         setIsLoading(true);
         try {
-            await signIn('keycloak', { callbackUrl }, { kc_idp_hint: 'google' });
+            await signIn('keycloak', { callbackUrl: safeCallbackUrl(callbackUrl) }, { kc_idp_hint: 'google' });
         } catch {
             setIsLoading(false);
         }

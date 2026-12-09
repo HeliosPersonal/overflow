@@ -52,12 +52,7 @@ public class SendMessageHandler(
             return DomainErrors.UnknownModel;
         }
 
-        var quota = await rateLimiter.TryAcquireAsync(request.UserId, cancellationToken);
-        if (!quota.Allowed)
-        {
-            return DomainErrors.RateLimited(quota.RetryAfter);
-        }
-
+        // Lock first so a rejected concurrent request (409) does not burn rate-limit quota.
         var lease = await generationLock.TryAcquireAsync(request.UserId, cancellationToken);
         if (lease is null)
         {
@@ -66,6 +61,13 @@ public class SendMessageHandler(
 
         try
         {
+            var quota = await rateLimiter.TryAcquireAsync(request.UserId, cancellationToken);
+            if (!quota.Allowed)
+            {
+                await lease.DisposeAsync();
+                return DomainErrors.RateLimited(quota.RetryAfter);
+            }
+
             var history = await db.Messages.AsNoTracking()
                 .Where(m => m.TopicId == topic.Id)
                 .OrderBy(m => m.CreatedAt)

@@ -11,6 +11,7 @@ public static class OptionsRegistration
         services.AddOptions<ChatModelsOptions>().BindConfiguration(ChatModelsOptions.SectionName)
             .ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<IValidateOptions<ChatModelsOptions>, ChatModelsOptionsValidator>();
+        services.AddSingleton<IValidateOptions<ChatModelsOptions>, ChatContextBudgetValidator>();
         services.AddOptions<OllamaProviderOptions>().BindConfiguration(OllamaProviderOptions.SectionName)
             .ValidateDataAnnotations().ValidateOnStart();
         return services;

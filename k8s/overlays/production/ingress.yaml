@@ -273,6 +273,10 @@ metadata:
   annotations:
     nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
     nginx.ingress.kubernetes.io/proxy-buffers-number: "8"
+    # SSE chat stream (/api/chat/{id}/stream) is served by the webapp: no buffering, 330s read/send timeouts
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "330"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "330"
 spec:
   ingressClassName: nginx
   tls:

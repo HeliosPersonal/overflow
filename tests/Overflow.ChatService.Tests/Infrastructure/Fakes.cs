@@ -76,8 +76,11 @@ public sealed class FakeModelRegistry(FakeChatClient client) : IModelRegistry
 
     public ChatModelOptions? Find(string modelId) => Models.FirstOrDefault(m => m.Id == modelId);
 
+    public bool FailOnGetClient { get; set; }
+
     public IChatClient GetClient(string modelId) =>
-        Find(modelId) is null ? throw new ArgumentException(modelId) : client;
+        FailOnGetClient ? throw new InvalidOperationException("no client")
+        : Find(modelId) is null ? throw new ArgumentException(modelId) : client;
 
     public ChatOptions CreateOptions(string modelId, int maxOutputTokens) =>
         new() { ModelId = modelId, MaxOutputTokens = maxOutputTokens };
@@ -86,7 +89,13 @@ public sealed class FakeModelRegistry(FakeChatClient client) : IModelRegistry
 public sealed class FakeRateLimiter : IRateLimiter
 {
     public RateLimitDecision Next { get; set; } = new(true, TimeSpan.Zero);
-    public Task<RateLimitDecision> TryAcquireAsync(string userId, CancellationToken ct) => Task.FromResult(Next);
+    public int Calls { get; private set; }
+
+    public Task<RateLimitDecision> TryAcquireAsync(string userId, CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult(Next);
+    }
 }
 
 public sealed class FakeGenerationLock : IGenerationLock
@@ -94,8 +103,18 @@ public sealed class FakeGenerationLock : IGenerationLock
     public bool Busy { get; set; }
     public int Released { get; private set; }
 
-    public Task<IAsyncDisposable?> TryAcquireAsync(string userId, CancellationToken ct) =>
-        Task.FromResult<IAsyncDisposable?>(Busy ? null : new Lease(this));
+    /// <summary>Runs while the lock is being acquired (simulates a competing request finishing meanwhile).</summary>
+    public Func<Task>? OnAcquire { get; set; }
+
+    public async Task<IAsyncDisposable?> TryAcquireAsync(string userId, CancellationToken ct)
+    {
+        if (OnAcquire is not null)
+        {
+            await OnAcquire();
+        }
+
+        return Busy ? null : new Lease(this);
+    }
 
     private sealed class Lease(FakeGenerationLock owner) : IAsyncDisposable
     {

@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Overflow.ChatService.Features.Messages.Commands;
 using Overflow.ChatService.Features.Messages.Queries;
 using Overflow.ChatService.Models;
@@ -98,5 +99,47 @@ public class MessageHandlersTests(PostgresFixture pg)
 
         Assert.Equal(DomainErrors.NotAssistantMessage, own.Error);
         Assert.Equal(DomainErrors.MessageNotFound, foreign.Error);
+    }
+
+    private sealed class RacingPublisher(Func<Task> beforeFirstSave) : Overflow.ChatService.Infrastructure.ITransactionalPublisher
+    {
+        private bool _raced;
+        public List<object> Published { get; } = [];
+
+        public async Task SaveAndPublishAsync(Microsoft.EntityFrameworkCore.DbContext db, IReadOnlyCollection<object> events, CancellationToken ct)
+        {
+            if (!_raced)
+            {
+                _raced = true;
+                await beforeFirstSave();
+            }
+
+            await db.SaveChangesAsync(ct);
+            Published.AddRange(events);
+        }
+    }
+
+    [DockerFact]
+    public async Task Rate_ConcurrentCompetingUpdate_PublishesPreviousMatchingStoredTransition()
+    {
+        var (user, _, _, reply) = await Seed();
+        var publisher = new RacingPublisher(async () =>
+        {
+            // another request rates the same message Up between our read and our write
+            await using var other = pg.CreateDbContext();
+            await other.Messages.Where(m => m.Id == reply.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.Rating, ChatRating.Up));
+        });
+        await using var db = pg.CreateDbContext();
+
+        var result = await new RateMessageHandler(db, publisher, TimeProvider.System)
+            .Handle(new RateMessageCommand(user, reply.Id, ChatRating.Down), default);
+
+        Assert.True(result.IsSuccess);
+        var rated = Assert.IsType<ChatMessageRated>(Assert.Single(publisher.Published));
+        Assert.Equal(ChatRating.Up, rated.Previous); // not the stale null
+        Assert.Equal(ChatRating.Down, rated.Current);
+        await using var read = pg.CreateDbContext();
+        Assert.Equal(ChatRating.Down, (await read.Messages.SingleAsync(m => m.Id == reply.Id)).Rating);
     }
 }

@@ -29,6 +29,12 @@ public static class ContextBuilder
 
         picked.Reverse();
 
+        // Trimming may cut between a user turn and its reply; many chat templates expect the first turn to be a user's.
+        while (picked.Count > 1 && picked[0].Role == MessageRole.Assistant)
+        {
+            picked.RemoveAt(0);
+        }
+
         var result = new List<ChatMessage>(picked.Count + 1) { new(ChatRole.System, systemPrompt) };
         result.AddRange(picked.Select(m =>
             new ChatMessage(m.Role == MessageRole.Assistant ? ChatRole.Assistant : ChatRole.User, m.Content)));

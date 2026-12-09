@@ -16,6 +16,8 @@ public static class DomainErrors
     public static readonly ChatError NotAssistantMessage = new(ChatErrorKind.Validation, "not_assistant_message", "Only assistant messages can be rated.");
     public static readonly ChatError GenerationInProgress = new(ChatErrorKind.Conflict, "generation_in_progress", "A reply is already being generated.");
 
+    public static readonly ChatError TopicLimitReached = new(ChatErrorKind.RateLimited, "topic_limit_reached", "Topic limit reached. Delete some chats to create new ones.");
+
     public static ChatError RateLimited(TimeSpan retryAfter) =>
         new(ChatErrorKind.RateLimited, "rate_limited", "Too many messages. Try again later.", retryAfter);
 }

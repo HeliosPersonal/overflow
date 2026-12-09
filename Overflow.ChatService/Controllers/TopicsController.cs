@@ -14,6 +14,8 @@ namespace Overflow.ChatService.Controllers;
 [Authorize(Policy = ChatPolicies.FullAccount)]
 public class TopicsController(ISender sender) : ControllerBase
 {
+    private const long MaxBodyBytes = 64 * 1024;
+
     [HttpGet]
     public async Task<IResult> List([FromQuery] string? q, [FromQuery] string? cursor, CancellationToken ct) =>
         Results.Ok(await sender.Send(new ListTopicsQuery(User.GetRequiredUserId(), cursor, q), ct));
@@ -26,6 +28,7 @@ public class TopicsController(ISender sender) : ControllerBase
     }
 
     [HttpPost]
+    [RequestSizeLimit(MaxBodyBytes)]
     public async Task<IResult> Create(CreateTopicDto dto, CancellationToken ct)
     {
         var result = await sender.Send(new CreateTopicCommand(User.GetRequiredUserId(), dto.ModelId), ct);
@@ -35,6 +38,7 @@ public class TopicsController(ISender sender) : ControllerBase
     }
 
     [HttpPatch("{topicId:guid}")]
+    [RequestSizeLimit(MaxBodyBytes)]
     public async Task<IResult> Update(Guid topicId, UpdateTopicDto dto, CancellationToken ct)
     {
         var result = await sender.Send(new UpdateTopicCommand(

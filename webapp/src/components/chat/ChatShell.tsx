@@ -1,6 +1,6 @@
 'use client';
 
-import {useState, type ReactNode} from "react";
+import {useEffect, useState, type ReactNode} from "react";
 import {Drawer} from "@heroui/react";
 import {Menu} from "lucide-react";
 import {Button} from "@/components/ui/Button";
@@ -13,6 +13,14 @@ export default function ChatShell({renderSidebar, children}: {
     children: ReactNode;
 }) {
     const [open, setOpen] = useState(false);
+
+    // The drawer is a mobile-only affordance: close it when the viewport grows to the md breakpoint.
+    useEffect(() => {
+        const mq = window.matchMedia("(min-width: 768px)");
+        const onChange = (e: MediaQueryListEvent) => { if (e.matches) setOpen(false); };
+        mq.addEventListener("change", onChange);
+        return () => mq.removeEventListener("change", onChange);
+    }, []);
 
     return (
         <div className="flex h-full min-h-0">
@@ -32,7 +40,7 @@ export default function ChatShell({renderSidebar, children}: {
 
             <Drawer.Backdrop isOpen={open} onOpenChange={setOpen}>
                 <Drawer.Content placement="left">
-                    <Drawer.Dialog>
+                    <Drawer.Dialog aria-label="Chats">
                         <Drawer.Body className="p-3">{renderSidebar(() => setOpen(false))}</Drawer.Body>
                     </Drawer.Dialog>
                 </Drawer.Content>

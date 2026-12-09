@@ -42,8 +42,14 @@ export default function MessageList({topicId, messages, models, onRegenerate}: {
     const optimisticUser = draftVisible && !draft.regenerateOf && draft.userText !== "" &&
         !turns.some(t => t.user.id === draft.userMessageId);
 
+    // Streaming deltas are not announced one by one (too noisy): a hidden live region announces start and completion only.
+    const forThisTopic = draft.topicId === topicId;
+    const announcement = forThisTopic && streaming ? "Assistant is replying."
+        : forThisTopic && draft.outcome === "done" ? "Reply complete." : "";
+
     return (
         <div ref={ref} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
+            <div role="status" aria-live="polite" className="sr-only">{announcement}</div>
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6">
                 {turns.length === 0 && !optimisticUser && (
                     <p className="py-16 text-center text-foreground-600">Send a message to start the conversation.</p>

@@ -42,3 +42,28 @@ export function applyPinned(l: TopicLists, id: string, isPinned: boolean): Topic
         (a, b) => parseServerDate(b.updatedAt).getTime() - parseServerDate(a.updatedAt).getTime());
     return {pinned: rest.pinned, items};
 }
+
+/**
+ * Merges a freshly fetched first page into the locally accumulated lists so a router.refresh()
+ * does not collapse already-loaded older pages. Page 1 is authoritative; local items strictly
+ * older than the oldest item on page 1 (i.e. loaded via "load more") are kept.
+ */
+export function mergeFirstPage(
+    current: TopicLists & {nextCursor: string | null},
+    fresh: TopicLists & {nextCursor: string | null},
+): TopicLists & {nextCursor: string | null} {
+    const last = fresh.items[fresh.items.length - 1];
+    // Page 1 not full / no cursor -> nothing older exists beyond it.
+    if (!last || fresh.nextCursor === null) return {...fresh};
+    const lastTime = parseServerDate(last.updatedAt).getTime();
+    const known = new Set([...fresh.pinned, ...fresh.items].map(t => t.id));
+    const tail = current.items.filter(t => !known.has(t.id) && parseServerDate(t.updatedAt).getTime() < lastTime);
+    if (tail.length === 0) return {...fresh};
+    return {pinned: fresh.pinned, items: [...fresh.items, ...tail], nextCursor: current.nextCursor};
+}
+
+/** Returns the trimmed new title, or null when the rename is empty or unchanged (no request needed). */
+export function normalizeRename(input: string, current: string): string | null {
+    const next = input.trim();
+    return !next || next === current ? null : next;
+}

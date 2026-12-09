@@ -13,5 +13,6 @@ public sealed class ChatServiceOptions
     [Range(1, 3600)] public int TotalTimeoutSeconds { get; set; } = 300;
     [Range(1, 10_000)] public int MessagesPerMinute { get; set; } = 20;
     [Range(1, 100_000)] public int MessagesPerDay { get; set; } = 500;
+    [Range(1, 1_000_000)] public int MaxTopicsPerUser { get; set; } = 500;
     [Required] public string SystemPrompt { get; set; } = "You are a helpful assistant.";
 }

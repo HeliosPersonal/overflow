@@ -25,6 +25,20 @@ public static class ChatProviders
     public static readonly IReadOnlySet<string> Supported = new HashSet<string> { Ollama };
 }
 
+/// <summary>Cross-options check: the reserved output budget must leave room inside every model's context window.</summary>
+public sealed class ChatContextBudgetValidator(IOptions<ChatServiceOptions> chat) : IValidateOptions<ChatModelsOptions>
+{
+    public ValidateOptionsResult Validate(string? name, ChatModelsOptions options)
+    {
+        var reserve = chat.Value.ReserveTokens;
+        var tooSmall = options.Models.Where(m => reserve >= m.ContextWindow).Select(m => m.Id).ToList();
+        return tooSmall.Count > 0
+            ? ValidateOptionsResult.Fail(
+                $"Chat:ReserveTokens ({reserve}) must be smaller than ContextWindow of model(s): {string.Join(", ", tooSmall)}.")
+            : ValidateOptionsResult.Success;
+    }
+}
+
 public sealed class ChatModelsOptionsValidator : IValidateOptions<ChatModelsOptions>
 {
     public ValidateOptionsResult Validate(string? name, ChatModelsOptions options)

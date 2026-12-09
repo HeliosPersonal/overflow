@@ -129,4 +129,21 @@ public class ChatStatsApplierTests
         Assert.Equal(20, doc.CompletionTokens);
         Assert.Equal(1, doc.TopicsCreated);
     }
+
+    [Fact]
+    public void EmptyStoppedReply_IsNotAVisibleMessage_ButCountsPromptTokens()
+    {
+        var user = NewUser();
+        var global = NewGlobal();
+        var empty = TestEvents.Completed(status: ChatMessageStatus.Stopped, prompt: 9, completion: 0);
+
+        ChatStatsApplier.Apply(user, empty);
+        ChatStatsApplier.Apply(global, empty);
+
+        Assert.Equal(0, user.Messages);
+        Assert.Empty(user.ByModel);
+        Assert.Equal(0, global.Messages);
+        Assert.Equal(9, user.PromptTokens);
+        Assert.Equal(9, global.PromptTokens);
+    }
 }

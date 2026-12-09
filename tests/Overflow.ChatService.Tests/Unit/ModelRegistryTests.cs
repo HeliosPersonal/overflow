@@ -73,4 +73,28 @@ public class ModelRegistryTests
         });
         Assert.True(result.Failed);
     }
+
+    [Fact]
+    public void CreateOptions_SetsNumCtxFromModelContextWindow()
+    {
+        using var registry = Create();
+
+        Assert.Equal(32768, registry.CreateOptions("qwen3.5:4b", 512).AdditionalProperties![OllamaOption.NumCtx.Name]);
+        Assert.Equal(8192, registry.CreateOptions("llama3.2:3b", 512).AdditionalProperties![OllamaOption.NumCtx.Name]);
+    }
+
+    [Fact]
+    public void BudgetValidator_RejectsReserveNotSmallerThanContextWindow()
+    {
+        var models = new ChatModelsOptions
+        {
+            Default = "a",
+            Models = [new ChatModelOptions { Id = "a", Provider = "ollama", DisplayName = "A", ContextWindow = 1000 }],
+        };
+        ChatContextBudgetValidator For(int reserve) => new(
+            Microsoft.Extensions.Options.Options.Create(new ChatServiceOptions { ReserveTokens = reserve }));
+
+        Assert.True(For(1000).Validate(null, models).Failed);
+        Assert.True(For(999).Validate(null, models).Succeeded);
+    }
 }

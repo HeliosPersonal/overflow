@@ -47,6 +47,11 @@ public sealed class ModelRegistry : IModelRegistry, IDisposable
         var options = new ChatOptions { ModelId = modelId, MaxOutputTokens = maxOutputTokens };
         // Reasoning models (qwen3.x) otherwise spend the whole budget "thinking" and return empty content.
         options.AddOllamaOption(OllamaOption.Think, false);
+        // Ollama defaults to a small context (2-4k) regardless of the model; make the configured window real.
+        if (Find(modelId) is { } model)
+        {
+            options.AddOllamaOption(OllamaOption.NumCtx, model.ContextWindow);
+        }
         return options;
     }
 

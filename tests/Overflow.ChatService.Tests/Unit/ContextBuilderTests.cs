@@ -84,4 +84,18 @@ public class ContextBuilderTests
         Assert.Equal(2, ctx.Count);
         Assert.Equal(huge.Content, ctx[1].Text);
     }
+
+    [Fact]
+    public void Build_AfterTrimming_NeverStartsWithAnAssistantMessage()
+    {
+        var u1 = User(new string('a', 40), 0);          // 10 + 4
+        var a1 = Assistant(new string('b', 40), u1.Id, 1); // 10 + 4
+        var u2 = User(new string('c', 40), 2);          // 10 + 4
+
+        // budget = 40 - 0 - 1 - 4 = 35 → u2 (14) + a1 (14) fit, u1 does not; a1 must then be dropped
+        var ctx = ContextBuilder.Build([u1, a1, u2], "S", contextWindow: 40, reserveTokens: 0);
+
+        Assert.Equal([ChatRole.System, ChatRole.User], ctx.Select(m => m.Role));
+        Assert.Equal(u2.Content, ctx[1].Text);
+    }
 }

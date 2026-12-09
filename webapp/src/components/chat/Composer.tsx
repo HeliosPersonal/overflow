@@ -17,15 +17,17 @@ type Props = {
     onSend: (text: string, clear: () => void) => void;
     onStop?: () => void;
     isStreaming?: boolean;
+    /** Disables sending while a send is in flight outside the stream (e.g. topic creation). */
+    busy?: boolean;
     initialText?: string;
     autoFocus?: boolean;
 };
 
-export default function Composer({models, modelId, onModelChange, onSend, onStop, isStreaming = false, initialText = "", autoFocus}: Props) {
+export default function Composer({models, modelId, onModelChange, onSend, onStop, isStreaming = false, busy = false, initialText = "", autoFocus}: Props) {
     const [text, setText] = useState(initialText);
     const trimmed = text.trim();
     const tooLong = text.length > MAX_MESSAGE_CHARS;
-    const canSend = trimmed.length > 0 && !tooLong && !isStreaming && modelId !== "";
+    const canSend = trimmed.length > 0 && !tooLong && !isStreaming && !busy && modelId !== "";
 
     function submit() {
         if (!canSend) return;

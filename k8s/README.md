@@ -193,6 +193,8 @@ kubectl scale deployment chat-svc -n apps-staging --replicas=1
 kubectl delete deployment,service,ingress <service-name> -n apps-staging
 ```
 
+Also remove the service's RabbitMQ queues, databases, and secrets. The chat rework cutover runbook has the checklist: [docs/ops/chat-rework-cutover.md](../docs/ops/chat-rework-cutover.md).
+
 ### Restart Deployments
 ```bash
 # Rolling restart

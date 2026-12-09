@@ -1,10 +1,13 @@
 using CommandFlow;
 using CSharpFunctionalExtensions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Overflow.ChatService.Data;
 using Overflow.ChatService.DTOs;
 using Overflow.ChatService.Infrastructure;
 using Overflow.ChatService.Llm;
 using Overflow.ChatService.Models;
+using Overflow.ChatService.Options;
 using Overflow.Contracts;
 
 namespace Overflow.ChatService.Features.Topics.Commands;
@@ -15,6 +18,7 @@ public class CreateTopicHandler(
     ChatDbContext db,
     IModelRegistry models,
     ITransactionalPublisher publisher,
+    IOptions<ChatServiceOptions> options,
     TimeProvider time) : IRequestHandler<CreateTopicCommand, Result<TopicDto, ChatError>>
 {
     public async Task<Result<TopicDto, ChatError>> Handle(CreateTopicCommand request, CancellationToken cancellationToken)
@@ -23,6 +27,12 @@ public class CreateTopicHandler(
         if (models.Find(modelId) is null)
         {
             return DomainErrors.UnknownModel;
+        }
+
+        var count = await db.Topics.CountAsync(t => t.UserId == request.UserId, cancellationToken);
+        if (count >= options.Value.MaxTopicsPerUser)
+        {
+            return DomainErrors.TopicLimitReached;
         }
 
         var now = time.GetUtcNow().UtcDateTime;

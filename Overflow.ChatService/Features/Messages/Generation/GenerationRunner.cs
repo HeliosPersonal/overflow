@@ -51,13 +51,28 @@ public sealed class GenerationRunner(
 
         try
         {
-            var client = models.GetClient(request.ModelId);
-            var chatOptions = models.CreateOptions(request.ModelId, opts.MaxOutputTokens);
-            await using var stream = client
+            IChatClient? client = null;
+            ChatOptions? chatOptions = null;
+            try
+            {
+                client = models.GetClient(request.ModelId);
+                chatOptions = models.CreateOptions(request.ModelId, opts.MaxOutputTokens);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Could not create client for topic {TopicId} with model {ModelId}",
+                    request.TopicId, request.ModelId);
+                client = null;
+                status = ChatMessageStatus.Failed;
+                errorCode = "provider_error";
+                errorMessage = "The model is unavailable. Try again later.";
+            }
+
+            await using var stream = client?
                 .GetStreamingResponseAsync(request.Context, chatOptions, linked.Token)
                 .GetAsyncEnumerator(linked.Token);
 
-            while (true)
+            while (stream is not null)
             {
                 string? delta;
                 try
@@ -136,6 +151,10 @@ public sealed class GenerationRunner(
                     if (outcome is { } o)
                     {
                         yield return ChatStreamEvent.Done(o.PromptTokens, o.CompletionTokens, o.Estimated, o.LatencyMs, o.TtftMs);
+                    }
+                    else
+                    {
+                        yield return ChatStreamEvent.Error("topic_deleted", "This chat was deleted while the reply was generated.");
                     }
 
                     break;

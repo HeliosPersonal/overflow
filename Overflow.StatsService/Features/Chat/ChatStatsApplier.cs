@@ -6,13 +6,19 @@ namespace Overflow.StatsService.Features.Chat;
 /// <summary>Pure event → document mutations. The Marten projection only loads/creates docs and calls these.</summary>
 public static class ChatStatsApplier
 {
-    private static bool IsVisibleReply(ChatMessageStatus status) => status != ChatMessageStatus.Failed;
+    /// <summary>
+    /// Failed generations and stopped ones that produced nothing (no completion tokens, i.e. empty content,
+    /// so no assistant message was stored) are not visible replies; their prompt tokens still count.
+    /// </summary>
+    private static bool IsVisibleReply(ChatMessageCompleted e) =>
+        e.Status != ChatMessageStatus.Failed
+        && !(e.Status == ChatMessageStatus.Stopped && e.CompletionTokens == 0);
 
     public static void Apply(UserDailyChatStats doc, ChatMessageCompleted e)
     {
         doc.PromptTokens += e.PromptTokens;
         doc.CompletionTokens += e.CompletionTokens;
-        if (!IsVisibleReply(e.Status))
+        if (!IsVisibleReply(e))
         {
             return;
         }
@@ -64,7 +70,7 @@ public static class ChatStatsApplier
     {
         doc.PromptTokens += e.PromptTokens;
         doc.CompletionTokens += e.CompletionTokens;
-        if (IsVisibleReply(e.Status))
+        if (IsVisibleReply(e))
         {
             doc.Messages++;
         }

@@ -165,4 +165,100 @@ public class SendAndRegenerateTests(PostgresFixture pg)
         var result = await Regen(db2).Handle(new RegenerateMessageCommand(topic.UserId, topic.Id, firstUserMessage, null), default);
         Assert.Equal(DomainErrors.NotLatestTurn, result.Error);
     }
+
+    private async Task<Guid> SendOnce(Topic topic, string text = "q")
+    {
+        await using var db = pg.CreateDbContext();
+        var events = await Drain((await Send(db).Handle(new(topic.UserId, topic.Id, text, null), default)).Value);
+        return ((StartData)events[0].Data).UserMessageId;
+    }
+
+    [DockerFact]
+    public async Task Send_And_Regenerate_BusyLock_DoesNotConsumeQuota()
+    {
+        var topic = await SeedTopic();
+        var userMessageId = await SendOnce(topic);
+        var callsBefore = _limiter.Calls;
+        _lock.Busy = true;
+
+        await using var db = pg.CreateDbContext();
+        Assert.Equal(DomainErrors.GenerationInProgress, (await Send(db).Handle(new(topic.UserId, topic.Id, "hi", null), default)).Error);
+        Assert.Equal(DomainErrors.GenerationInProgress,
+            (await Regen(db).Handle(new(topic.UserId, topic.Id, userMessageId, null), default)).Error);
+
+        Assert.Equal(callsBefore, _limiter.Calls);
+    }
+
+    [DockerFact]
+    public async Task Send_And_Regenerate_RateLimited_ReleasesLock()
+    {
+        var topic = await SeedTopic();
+        var userMessageId = await SendOnce(topic);
+        var releasedBefore = _lock.Released;
+        _limiter.Next = new RateLimitDecision(false, TimeSpan.FromSeconds(3));
+
+        await using var db = pg.CreateDbContext();
+        Assert.Equal(ChatErrorKind.RateLimited, (await Send(db).Handle(new(topic.UserId, topic.Id, "hi", null), default)).Error.Kind);
+        Assert.Equal(ChatErrorKind.RateLimited,
+            (await Regen(db).Handle(new(topic.UserId, topic.Id, userMessageId, null), default)).Error.Kind);
+
+        Assert.Equal(releasedBefore + 2, _lock.Released);
+    }
+
+    [DockerFact]
+    public async Task Regenerate_ReadsHistoryAfterLock_RejectsTurnAddedWhileWaiting()
+    {
+        var topic = await SeedTopic();
+        var userMessageId = await SendOnce(topic);
+        await using var db = pg.CreateDbContext();
+        // A competing send lands while we are acquiring the lock: the stale pre-lock snapshot would miss it.
+        _lock.OnAcquire = async () =>
+        {
+            await using var other = pg.CreateDbContext();
+            other.Messages.Add(new Message
+            {
+                TopicId = topic.Id, Role = MessageRole.User, Content = "newer", CreatedAt = DateTime.UtcNow.AddMinutes(1),
+            });
+            await other.SaveChangesAsync();
+        };
+
+        var result = await Regen(db).Handle(new(topic.UserId, topic.Id, userMessageId, null), default);
+
+        Assert.Equal(DomainErrors.NotLatestTurn, result.Error);
+        Assert.Equal(2, _lock.Released); // original send + this rejected attempt
+    }
+
+    [DockerFact]
+    public async Task Regenerate_AfterFailedFirstExchange_IsFirstExchange()
+    {
+        var topic = await SeedTopic();
+        _client.Stream = ct => FakeChatClient.Updates(ct); // empty response → failed, no assistant message
+        var userMessageId = await SendOnce(topic);
+
+        _client.Stream = ct => FakeChatClient.Updates(ct, "now ok");
+        await using (var db = pg.CreateDbContext())
+        {
+            await Drain((await Regen(db).Handle(new(topic.UserId, topic.Id, userMessageId, null), default)).Value);
+        }
+
+        var last = _publisher.Published.OfType<ChatMessageCompleted>().Last();
+        Assert.True(last.IsRegenerate);
+        Assert.True(last.IsFirstExchange);
+    }
+
+    [DockerFact]
+    public async Task Regenerate_WithDifferentModel_UpdatesTopicDefault()
+    {
+        var topic = await SeedTopic();
+        var userMessageId = await SendOnce(topic);
+
+        await using (var db = pg.CreateDbContext())
+        {
+            await Drain((await Regen(db).Handle(
+                new(topic.UserId, topic.Id, userMessageId, FakeModelRegistry.ModelB), default)).Value);
+        }
+
+        await using var read = pg.CreateDbContext();
+        Assert.Equal(FakeModelRegistry.ModelB, (await read.Topics.SingleAsync(t => t.Id == topic.Id)).DefaultModelId);
+    }
 }

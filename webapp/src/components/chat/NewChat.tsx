@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from "react";
+import {useRef, useState} from "react";
 import {useRouter} from "next/navigation";
 import {MessageSquare} from "lucide-react";
 import Composer from "@/components/chat/Composer";
@@ -18,9 +18,27 @@ export default function NewChat({models, userId}: {models: ChatModel[]; userId?:
     const [modelId, setModelId] = useState(() => resolveModelId({models, stored: readStoredModel()}) ?? "");
     const [guestError, setGuestError] = useState<ChatErrorInfo | null>(null);
 
+    // Guards against double-submit (Enter twice / click during the round trip) creating duplicate topics.
+    const sendingRef = useRef(false);
+    const [sending, setSending] = useState(false);
+
     async function onSend(text: string, clear: () => void) {
-        const {data, error} = await createTopic(modelId);
+        if (sendingRef.current) return;
+        sendingRef.current = true;
+        setSending(true);
+        let created: Awaited<ReturnType<typeof createTopic>>;
+        try {
+            created = await createTopic(modelId);
+        } catch {
+            sendingRef.current = false;
+            setSending(false);
+            addToast({title: "Couldn't start the chat", description: "Please try again.", color: "danger"});
+            return;
+        }
+        const {data, error} = created;
         if (error || !data) {
+            sendingRef.current = false;
+            setSending(false);
             const info = mapChatError({status: error?.status});
             if (info.kind === "guest") setGuestError(info);
             else addToast({title: info.title, description: error?.message ?? info.description, color: "danger"});
@@ -28,7 +46,7 @@ export default function NewChat({models, userId}: {models: ChatModel[]; userId?:
         }
         clear();
         queueStart({topicId: data.id, content: text, modelId});
-        router.replace(`/chat/${data.id}`);
+        router.replace(`/chat/${data.id}`); // stays "sending" until the route swaps this component out
     }
 
     return (
@@ -47,6 +65,7 @@ export default function NewChat({models, userId}: {models: ChatModel[]; userId?:
                 modelId={modelId}
                 onModelChange={(id) => { setModelId(id); writeStoredModel(id); }}
                 onSend={onSend}
+                busy={sending}
                 autoFocus
             />
         </div>

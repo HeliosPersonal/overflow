@@ -213,4 +213,50 @@ public class GenerationRunnerTests(PostgresFixture pg)
         Assert.Equal(("Par", ChatMessageStatus.Stopped), (reply.Content, reply.Status));
         Assert.Equal(ChatMessageStatus.Stopped, Assert.IsType<ChatMessageCompleted>(Assert.Single(publisher.Published)).Status);
     }
+
+    [DockerFact]
+    public async Task ClientCreationFailure_ReportsProviderError_AndPersistsFailed()
+    {
+        var (topic, userMsg) = await Seed();
+        var publisher = new FakePublisher();
+        var registry = new FakeModelRegistry(new FakeChatClient()) { FailOnGetClient = true };
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            var runner = new GenerationRunner(db, registry, publisher,
+                Microsoft.Extensions.Options.Options.Create(new ChatServiceOptions()),
+                TimeProvider.System, new FakeLogger<GenerationRunner>());
+            events = await Run(runner, Request(topic, userMsg));
+        }
+
+        Assert.Equal(["start", "error"], events.Select(e => e.Event));
+        Assert.Equal("provider_error", ((ErrorData)events[^1].Data).Code);
+        Assert.Equal(ChatMessageStatus.Failed, Assert.IsType<ChatMessageCompleted>(Assert.Single(publisher.Published)).Status);
+    }
+
+    [DockerFact]
+    public async Task TopicDeletedMidGeneration_EmitsTopicDeletedError()
+    {
+        var (topic, userMsg) = await Seed();
+        var client = new FakeChatClient
+        {
+            Stream = ct => Then(FakeChatClient.Updates(ct, "Hi"), async _ =>
+            {
+                await using var other = pg.CreateDbContext();
+                await other.Topics.Where(t => t.Id == topic.Id).ExecuteDeleteAsync();
+            }, ct),
+        };
+        var publisher = new FakePublisher();
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, publisher), Request(topic, userMsg));
+        }
+
+        Assert.Equal(["start", "delta", "error"], events.Select(e => e.Event));
+        Assert.Equal("topic_deleted", ((ErrorData)events[^1].Data).Code);
+        Assert.Empty(publisher.Published);
+    }
 }

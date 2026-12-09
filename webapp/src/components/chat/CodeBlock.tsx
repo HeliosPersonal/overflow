@@ -26,7 +26,7 @@ export default function CodeBlock({children}: {children?: ReactNode}) {
                 type="button"
                 onClick={copy}
                 aria-label={copied ? "Copied" : "Copy code"}
-                className="absolute right-2 top-2 rounded-lg p-1.5 text-foreground-600 transition-colors hover:bg-content2 hover:text-foreground-800"
+                className="absolute right-2 top-2 rounded-lg p-1.5 text-foreground-600 transition-colors motion-reduce:transition-none hover:bg-content2 hover:text-foreground-800"
             >
                 {copied ? <Check className="h-4 w-4"/> : <Copy className="h-4 w-4"/>}
             </button>

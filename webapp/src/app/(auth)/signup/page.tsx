@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import {safeCallbackUrl} from '@/lib/safe-callback';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -18,7 +19,7 @@ const log = createClientLogger('SignupPage');
 export default function SignupPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const callbackUrl = searchParams.get('callbackUrl') || '/';
+    const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);

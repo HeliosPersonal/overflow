@@ -2,67 +2,86 @@
 
 import {useCallback, useEffect, useRef, useState} from "react";
 import Link from "next/link";
-import {usePathname} from "next/navigation";
+import {usePathname, useRouter} from "next/navigation";
 import {Pin, Plus, Search} from "lucide-react";
 import {buttonVariants} from "@heroui/react";
 import {TextInput} from "@/components/ui/Field";
 import TopicItem, {type TopicChange} from "@/components/chat/TopicItem";
 import {listTopics} from "@/lib/actions/chat-actions";
 import {useDebouncedValue} from "@/lib/hooks/useDebouncedValue";
-import {applyDelete, applyPinned, applyRename, groupTopicsByDate, type TopicLists} from "@/lib/chat/topic-list";
+import {applyDelete, applyPinned, applyRename, groupTopicsByDate, mergeFirstPage, type TopicLists} from "@/lib/chat/topic-list";
 import type {ChatTopic, ChatTopicList} from "@/lib/types/chat";
 
-type SearchResults = {q: string; topics: ChatTopic[]};
+type SearchResults = {q: string; topics: ChatTopic[]; failed: boolean};
 
-export default function TopicSidebar({initial, onNavigate}: {initial: ChatTopicList; onNavigate?: () => void}) {
+export default function TopicSidebar({initial, loadFailed = false, onNavigate}: {initial: ChatTopicList; loadFailed?: boolean; onNavigate?: () => void}) {
     const pathname = usePathname();
+    const router = useRouter();
     const activeId = pathname.startsWith("/chat/") ? pathname.split("/")[2] : null;
 
-    // Server data is authoritative: when a refresh delivers a new `initial`, reset the local copy.
+    // Server data is authoritative for page 1: when a refresh delivers a new `initial`, merge it in
+    // while keeping older pages the user already loaded (a plain reset collapsed the list).
     const [seenInitial, setSeenInitial] = useState(initial);
     const [lists, setLists] = useState<TopicLists>({pinned: initial.pinned, items: initial.items});
     const [nextCursor, setNextCursor] = useState<string | null>(initial.nextCursor);
     if (seenInitial !== initial) {
         setSeenInitial(initial);
-        setLists({pinned: initial.pinned, items: initial.items});
-        setNextCursor(initial.nextCursor);
+        const merged = mergeFirstPage({...lists, nextCursor}, initial);
+        setLists({pinned: merged.pinned, items: merged.items});
+        setNextCursor(merged.nextCursor);
     }
+
+    // Date groups depend on the local timezone: compute them only after mount so the server-rendered
+    // markup (process timezone) never disagrees with the client (hydration mismatch).
+    const [now, setNow] = useState<Date | null>(null);
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-only client clock (see above)
+        setNow(new Date());
+    }, []);
 
     const [query, setQuery] = useState("");
     const debounced = useDebouncedValue(query, 300).trim();
     const [results, setResults] = useState<SearchResults | null>(null);
+    const [searchNonce, setSearchNonce] = useState(0);
 
     useEffect(() => {
         if (!debounced) return;
         let cancelled = false;
         void listTopics({q: debounced}).then(({data}) => {
-            if (!cancelled) setResults({q: debounced, topics: data?.items ?? []});
+            if (!cancelled) setResults({q: debounced, topics: data?.items ?? [], failed: !data});
         });
         return () => { cancelled = true; };
-    }, [debounced]);
+    }, [debounced, searchNonce]);
 
     const searching = debounced.length > 0;
     const searchTopics = searching && results?.q === debounced ? results.topics : null;
 
     const loadingRef = useRef(false);
+    const [loadMoreFailed, setLoadMoreFailed] = useState(false);
     const loadMore = useCallback(async () => {
         if (loadingRef.current || !nextCursor) return;
         loadingRef.current = true;
-        const {data} = await listTopics({cursor: nextCursor});
-        loadingRef.current = false;
-        if (!data) return;
-        setLists(l => ({...l, items: [...l.items, ...data.items.filter(n => !l.items.some(i => i.id === n.id))]}));
-        setNextCursor(data.nextCursor);
+        try {
+            const {data} = await listTopics({cursor: nextCursor});
+            if (!data) { setLoadMoreFailed(true); return; }
+            setLoadMoreFailed(false);
+            setLists(l => ({...l, items: [...l.items, ...data.items.filter(n => !l.items.some(i => i.id === n.id))]}));
+            setNextCursor(data.nextCursor);
+        } catch {
+            setLoadMoreFailed(true);
+        } finally {
+            loadingRef.current = false;
+        }
     }, [nextCursor]);
 
     const sentinel = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const el = sentinel.current;
-        if (!el || searching) return;
+        if (!el || searching || loadMoreFailed) return;
         const io = new IntersectionObserver(entries => { if (entries[0]?.isIntersecting) void loadMore(); });
         io.observe(el);
         return () => io.disconnect();
-    }, [loadMore, searching]);
+    }, [loadMore, searching, loadMoreFailed]);
 
     function onChanged(change: TopicChange) {
         setLists(l => change.kind === "rename" ? applyRename(l, change.id, change.title)
@@ -100,6 +119,11 @@ export default function TopicSidebar({initial, onNavigate}: {initial: ChatTopicL
                 {searching ? (
                     searchTopics === null ? (
                         <p className="px-3 py-2 text-sm text-foreground-500">Searching…</p>
+                    ) : results?.failed ? (
+                        <p role="alert" className="px-3 py-2 text-sm text-danger">
+                            Search failed.{" "}
+                            <button type="button" className="underline" onClick={() => { setResults(null); setSearchNonce(n => n + 1); }}>Retry</button>
+                        </p>
                     ) : searchTopics.length === 0 ? (
                         <p className="px-3 py-2 text-sm text-foreground-500">No chats found.</p>
                     ) : (
@@ -115,14 +139,30 @@ export default function TopicSidebar({initial, onNavigate}: {initial: ChatTopicL
                                 <ul className="flex flex-col gap-0.5">{lists.pinned.map(renderItem)}</ul>
                             </section>
                         )}
-                        {groupTopicsByDate(lists.items).map(group => (
+                        {now === null && lists.items.length > 0 && (
+                            <ul className="mb-3 flex flex-col gap-0.5">{lists.items.map(renderItem)}</ul>
+                        )}
+                        {now !== null && groupTopicsByDate(lists.items, now).map(group => (
                             <section key={group.label} className="mb-3">
                                 <h3 className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-foreground-500">{group.label}</h3>
                                 <ul className="flex flex-col gap-0.5">{group.topics.map(renderItem)}</ul>
                             </section>
                         ))}
                         {lists.pinned.length === 0 && lists.items.length === 0 && (
-                            <p className="px-3 py-2 text-sm text-foreground-500">No chats yet. Start one!</p>
+                            loadFailed ? (
+                                <p role="alert" className="px-3 py-2 text-sm text-danger">
+                                    Couldn&apos;t load your chats.{" "}
+                                    <button type="button" className="underline" onClick={() => router.refresh()}>Retry</button>
+                                </p>
+                            ) : (
+                                <p className="px-3 py-2 text-sm text-foreground-500">No chats yet. Start one!</p>
+                            )
+                        )}
+                        {loadMoreFailed && (
+                            <p role="alert" className="px-3 py-2 text-sm text-danger">
+                                Couldn&apos;t load more chats.{" "}
+                                <button type="button" className="underline" onClick={() => void loadMore()}>Retry</button>
+                            </p>
                         )}
                         <div ref={sentinel} className="h-px"/>
                     </>
