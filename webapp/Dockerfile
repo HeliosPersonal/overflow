@@ -8,7 +8,7 @@ WORKDIR /app
 
 # Install dependencies based on the preferred package manager
 COPY package.json yarn.lock* package-lock.json* pnpm-lock.yaml* .npmrc* ./
-RUN \
+RUN --mount=type=cache,target=/root/.npm \
   if [ -f yarn.lock ]; then yarn --frozen-lockfile; \
   elif [ -f package-lock.json ]; then npm ci --no-audit; \
   elif [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm i --frozen-lockfile; \
@@ -37,7 +37,8 @@ COPY . .
 
 # Build - Infisical credentials are mounted as secrets (never baked into any layer)
 # next.config.ts reads them via process.env inside this RUN step only
-RUN --mount=type=secret,id=infisical_client_id \
+RUN --mount=type=cache,target=/app/.next/cache \
+    --mount=type=secret,id=infisical_client_id \
     --mount=type=secret,id=infisical_client_secret \
     --mount=type=secret,id=infisical_project_id \
     export INFISICAL_CLIENT_ID=$(cat /run/secrets/infisical_client_id) && \

@@ -3,6 +3,8 @@ import ChatLayoutClient from "@/components/chat/ChatLayoutClient";
 import {listTopics} from "@/lib/actions/chat-actions";
 import type {ChatTopicList} from "@/lib/types/chat";
 
+export const dynamic = "force-dynamic";
+
 const EMPTY: ChatTopicList = {pinned: [], items: [], nextCursor: null};
 
 export default async function ChatLayout({children}: {children: ReactNode}) {
