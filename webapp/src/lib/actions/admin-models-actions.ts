@@ -44,7 +44,7 @@ export async function createAdminModel(input: ModelFormInput) {
 export async function updateAdminModel(input: ModelFormInput, revision: number) {
     const parsed = modelFormSchema.safeParse(input);
     if (!parsed.success) return invalid(parsed.error.issues[0]?.message ?? 'Invalid model');
-    const result = await fetchClient<AdminModel>('/chats/admin/models', 'PUT', {body: {...parsed.data, revision}});
+    const result = await fetchClient<AdminModel>('/chats/admin/models', 'PUT', {body: {...parsed.data, revision}, allow404: true});
     if (result.error) logger.warn({id: parsed.data.id, error: result.error}, 'Model update failed');
     else {
         logger.info({id: parsed.data.id}, 'Model updated');
@@ -55,7 +55,7 @@ export async function updateAdminModel(input: ModelFormInput, revision: number) 
 
 export async function setDefaultAdminModel(id: string) {
     if (!MODEL_ID_PATTERN.test(id)) return invalid('Invalid model id');
-    const result = await fetchClient<AdminModel>('/chats/admin/models/default', 'PUT', {body: {id}});
+    const result = await fetchClient<AdminModel>('/chats/admin/models/default', 'PUT', {body: {id}, allow404: true});
     if (result.error) logger.warn({id, error: result.error}, 'Set default model failed');
     else {
         logger.info({id}, 'Default model changed');
@@ -66,7 +66,7 @@ export async function setDefaultAdminModel(id: string) {
 
 export async function deleteAdminModel(id: string) {
     if (!MODEL_ID_PATTERN.test(id)) return invalid('Invalid model id');
-    const result = await fetchClient<void>(`/chats/admin/models?id=${encodeURIComponent(id)}`, 'DELETE');
+    const result = await fetchClient<void>(`/chats/admin/models?id=${encodeURIComponent(id)}`, 'DELETE', {allow404: true});
     if (result.error) logger.warn({id, error: result.error}, 'Model delete failed');
     else {
         logger.info({id}, 'Model deleted from the catalog');
@@ -85,7 +85,7 @@ export async function startPull(name: string) {
 
 export async function deleteOllamaModel(name: string) {
     if (!MODEL_ID_PATTERN.test(name)) return invalid('Invalid model name');
-    const result = await fetchClient<void>(`/chats/admin/ollama/models?name=${encodeURIComponent(name)}`, 'DELETE');
+    const result = await fetchClient<void>(`/chats/admin/ollama/models?name=${encodeURIComponent(name)}`, 'DELETE', {allow404: true});
     if (result.error) logger.warn({name, error: result.error}, 'Ollama delete failed');
     else {
         logger.info({name}, 'Model weights deleted from Ollama');
