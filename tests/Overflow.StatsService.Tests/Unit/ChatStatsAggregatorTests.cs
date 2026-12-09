@@ -136,6 +136,20 @@ public class ChatStatsAggregatorTests
     }
 
     [Fact]
+    public void ModelShare_UsesVisibleReplies_AndFallsBackToLegacyCountersWhenMissing()
+    {
+        var withField = Model("a", D1, completed: 3, stopped: 2); // 1 stopped reply was empty
+        withField.VisibleReplies = 4;
+        var legacy = Model("b", D1, completed: 2, stopped: 1);   // VisibleReplies == null
+
+        var overview = ChatStatsAggregator.SummarizeOverview([], [], [withField, legacy], D1, D1);
+        var models = ChatStatsAggregator.SummarizeModels([withField, legacy]);
+
+        Assert.Equal([new ModelShare("a", 4), new ModelShare("b", 3)], overview.ModelShare);
+        Assert.Equal([4, 3], models.Select(m => m.Replies));
+    }
+
+    [Fact]
     public void SummarizePublic_TakesTopFiveModels()
     {
         var globals = new[] { new GlobalDailyStats { Id = "1", Date = D1, Messages = 9, TopicsCreated = 4 } };

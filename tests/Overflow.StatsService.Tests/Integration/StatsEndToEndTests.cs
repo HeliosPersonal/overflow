@@ -66,7 +66,7 @@ public class StatsEndToEndTests(StatsApiFixture fx) : IAsyncLifetime
         Assert.Equal(2, top.Count);
         // A: completed #1,#2,#7 + stopped #4,#5 = 5 ; B: completed #3,#8,#10 = 3
         Assert.Equal(A, top[0].GetProperty("modelId").GetString());
-        Assert.Equal(5, top[0].GetProperty("messages").GetInt32());
+        Assert.Equal(4, top[0].GetProperty("messages").GetInt32());  // A visible replies; the empty Stopped no longer counts
         Assert.Equal(B, top[1].GetProperty("modelId").GetString());
         Assert.Equal(3, top[1].GetProperty("messages").GetInt32());
     }
@@ -81,14 +81,14 @@ public class StatsEndToEndTests(StatsApiFixture fx) : IAsyncLifetime
         Assert.Equal(1, one.GetProperty("days").GetInt32());
         Assert.Equal(2, one.GetProperty("chats").GetInt32());
         Assert.Equal(3, one.GetProperty("messages").GetInt32()); // alice #1,#2 + carol #10 (00:00:00 belongs to D0)
-        Assert.Equal(3, one.GetProperty("topModels")[0].GetProperty("messages").GetInt32()); // A: #1,#2,#5
+        Assert.Equal(2, one.GetProperty("topModels")[0].GetProperty("messages").GetInt32()); // A visible: #1,#2 (the empty stop is excluded)
         Assert.Equal(1, one.GetProperty("topModels")[1].GetProperty("messages").GetInt32()); // B: #10
 
         await fx.ClearCacheAsync();
         var thirty = StatsApiFixture.Parse(await StatsApiFixture.GetRawAsync(c, "/stats/chat/public?days=30"));
         Assert.Equal(4, thirty.GetProperty("chats").GetInt32());
         Assert.Equal(8, thirty.GetProperty("messages").GetInt32());
-        Assert.Equal(6, thirty.GetProperty("topModels")[0].GetProperty("messages").GetInt32()); // A: 5 + bob D8 #9
+        Assert.Equal(5, thirty.GetProperty("topModels")[0].GetProperty("messages").GetInt32()); // A: 5 + bob D8 #9  // A visible: 4 + bob D8 #9 (empty stop excluded)
         Assert.Equal(3, thirty.GetProperty("topModels")[1].GetProperty("messages").GetInt32());
 
         await fx.ClearCacheAsync();
@@ -278,7 +278,7 @@ public class StatsEndToEndTests(StatsApiFixture fx) : IAsyncLifetime
         var share = j.GetProperty("modelShare").EnumerateArray().ToList();
         Assert.Equal(2, share.Count);
         Assert.Equal(A, share[0].GetProperty("modelId").GetString());
-        Assert.Equal(6, share[0].GetProperty("messages").GetInt32());
+        Assert.Equal(5, share[0].GetProperty("messages").GetInt32());  // visible replies, consistent with totalMessages (5 + 3 = 8)
         Assert.Equal(B, share[1].GetProperty("modelId").GetString());
         Assert.Equal(3, share[1].GetProperty("messages").GetInt32());
     }
@@ -307,7 +307,7 @@ public class StatsEndToEndTests(StatsApiFixture fx) : IAsyncLifetime
 
         var a = models[0];
         Assert.Equal(A, a.GetProperty("modelId").GetString());
-        Assert.Equal(6, a.GetProperty("replies").GetInt32());
+        Assert.Equal(5, a.GetProperty("replies").GetInt32());  // visible replies (empty stop excluded)
         Assert.Equal(4, a.GetProperty("completed").GetInt32());
         Assert.Equal(2, a.GetProperty("stopped").GetInt32());
         Assert.Equal(1, a.GetProperty("failed").GetInt32());

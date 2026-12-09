@@ -5,7 +5,7 @@
   "topModels": [
     {
       "modelId": "qwen3.5:4b",
-      "messages": 5
+      "messages": 4
     },
     {
       "modelId": "qwen3:8b",

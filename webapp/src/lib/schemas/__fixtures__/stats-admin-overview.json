@@ -245,7 +245,7 @@
   "modelShare": [
     {
       "modelId": "qwen3.5:4b",
-      "messages": 6
+      "messages": 5
     },
     {
       "modelId": "qwen3:8b",

@@ -1,7 +1,7 @@
 [
   {
     "modelId": "qwen3.5:4b",
-    "replies": 6,
+    "replies": 5,
     "completed": 4,
     "stopped": 2,
     "failed": 1,
