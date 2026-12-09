@@ -1,0 +1,19 @@
+# ====================================================================================
+# SEARXNG - Kustomization (internal web search for chat-svc, no ingress)
+# ====================================================================================
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - deployment.yaml
+  - service.yaml
+
+configMapGenerator:
+  - name: searxng-settings
+    files:
+      - settings.yml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: searxng
+      app.kubernetes.io/part-of: overflow

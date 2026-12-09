@@ -1,0 +1,13 @@
+# Cluster SearXNG settings. The service is ClusterIP-only (no ingress) and is only called by chat-svc.
+# The signing key is injected through the SEARXNG_SECRET environment variable.
+use_default_settings: true
+
+server:
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json
