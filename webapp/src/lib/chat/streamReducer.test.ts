@@ -82,9 +82,48 @@ describe("useChatStore", () => {
 
     it("takePendingStart returns the queued start once, and only for the matching topic", () => {
         const store = useChatStore.getState();
-        store.queueStart({topicId: "t1", content: "hi", modelId: "m"});
+        store.queueStart({topicId: "t1", content: "hi", modelId: "m", webSearch: false});
         expect(useChatStore.getState().takePendingStart("other")).toBeNull();
-        expect(useChatStore.getState().takePendingStart("t1")).toEqual({topicId: "t1", content: "hi", modelId: "m"});
+        expect(useChatStore.getState().takePendingStart("t1")).toEqual({topicId: "t1", content: "hi", modelId: "m", webSearch: false});
         expect(useChatStore.getState().takePendingStart("t1")).toBeNull();
+    });
+});
+
+describe("streamReducer web search", () => {
+    it("toolStart adds a running step and keeps waiting for the first delta", () => {
+        const s = streamReducer(begun(), {type: "toolStart", streamId: "s1", id: "c1", query: "dotnet"});
+        expect(s.searches).toEqual([{id: "c1", query: "dotnet", status: "running", sources: []}]);
+        expect(s.waitingFirstDelta).toBe(true);
+    });
+
+    it("toolEnd completes the matching step with its sources", () => {
+        const sources = [{title: "T", url: "https://a.example/x", snippet: "s"}];
+        let s = streamReducer(begun(), {type: "toolStart", streamId: "s1", id: "c1", query: "dotnet"});
+        s = streamReducer(s, {type: "toolEnd", streamId: "s1", id: "c1", sources, failed: false});
+        expect(s.searches).toEqual([{id: "c1", query: "dotnet", status: "done", sources}]);
+    });
+
+    it("toolEnd with failed marks the step failed", () => {
+        let s = streamReducer(begun(), {type: "toolStart", streamId: "s1", id: "c1", query: "q"});
+        s = streamReducer(s, {type: "toolEnd", streamId: "s1", id: "c1", sources: [], failed: true});
+        expect(s.searches[0].status).toBe("failed");
+    });
+
+    it("ignores tool actions from a stale stream and resets on begin", () => {
+        let s = streamReducer(begun(), {type: "toolStart", streamId: "old", id: "c1", query: "q"});
+        expect(s.searches).toEqual([]);
+        s = streamReducer(s, {type: "toolStart", streamId: "s1", id: "c1", query: "q"});
+        s = streamReducer(s, {type: "begin", streamId: "s2", topicId: "t1", userText: "x", modelId: "m", regenerateOf: null});
+        expect(s.searches).toEqual([]);
+    });
+});
+
+describe("useChatStore web search toggle", () => {
+    it("defaults to off, can be toggled, and survives a stream reset", () => {
+        expect(useChatStore.getState().webSearch).toBe(false);
+        useChatStore.getState().setWebSearch(true);
+        useChatStore.getState().dispatch({type: "reset"});
+        expect(useChatStore.getState().webSearch).toBe(true);
+        useChatStore.getState().setWebSearch(false);
     });
 });

@@ -12,6 +12,8 @@ export type SendOptions = {
     onAccepted?: () => void;
     /** First exchange of a topic: schedule extra refreshes so the async auto-title shows up. */
     isFirstExchange?: boolean;
+    /** Let the model search the web for this message (model must support tools). */
+    webSearch?: boolean;
 };
 
 const REFRESH_DELAYS_MS = [1500];
@@ -57,6 +59,12 @@ export function useChatStream(topicId: string) {
                     case "delta":
                         dispatch({type: "delta", streamId, text: ev.text});
                         break;
+                    case "toolStart":
+                        dispatch({type: "toolStart", streamId, id: ev.id, query: ev.query});
+                        break;
+                    case "toolEnd":
+                        dispatch({type: "toolEnd", streamId, id: ev.id, sources: ev.sources, failed: ev.failed});
+                        break;
                     case "done":
                         terminal = true;
                         dispatch({type: "done", streamId});
@@ -97,12 +105,14 @@ export function useChatStream(topicId: string) {
     }, [router, topicId]);
 
     const send = useCallback((content: string, modelId: string, options?: SendOptions) =>
-        run(`/api/chat/${topicId}/stream`, {content, modelId}, {userText: content, modelId, regenerateOf: null}, options),
+        run(`/api/chat/${topicId}/stream`, {content, modelId, webSearch: options?.webSearch === true},
+            {userText: content, modelId, regenerateOf: null}, options),
     [run, topicId]);
 
     /** `userMessageId` is the user message whose answer is regenerated (must be the latest turn). */
-    const regenerate = useCallback((userMessageId: string, modelId: string) =>
-        run(`/api/chat/${topicId}/regenerate/${userMessageId}`, {modelId}, {userText: "", modelId, regenerateOf: userMessageId}),
+    const regenerate = useCallback((userMessageId: string, modelId: string, webSearch = false) =>
+        run(`/api/chat/${topicId}/regenerate/${userMessageId}`, {modelId, webSearch},
+            {userText: "", modelId, regenerateOf: userMessageId}),
     [run, topicId]);
 
     const stop = useCallback(() => abortRef.current?.abort(), []);

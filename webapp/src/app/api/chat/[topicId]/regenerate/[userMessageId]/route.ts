@@ -20,6 +20,6 @@ export async function POST(
     return proxyChatStream(
         req,
         `/chats/topics/${topicId}/messages/${userMessageId}/regenerate`,
-        {modelId: parsed.data.modelId ?? null},
+        {modelId: parsed.data.modelId ?? null, webSearch: parsed.data.webSearch === true},
     );
 }

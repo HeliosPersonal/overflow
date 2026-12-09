@@ -1,7 +1,15 @@
 import type {ChatErrorInfo} from "@/lib/chat/errors";
+import type {ChatSource} from "@/lib/types/chat";
 
 export type StreamStatus = "idle" | "streaming" | "error";
 export type StreamOutcome = "none" | "done" | "stopped" | "interrupted";
+
+export type SearchStep = {
+    id: string;
+    query: string;
+    status: "running" | "done" | "failed";
+    sources: ChatSource[];
+};
 
 export type StreamState = {
     /** Identifies the active request; actions from older requests are ignored. */
@@ -17,6 +25,8 @@ export type StreamState = {
     assistantMessageId: string | null;
     modelId: string | null;
     text: string;
+    /** Web searches the model ran for this reply, in call order. */
+    searches: SearchStep[];
     waitingFirstDelta: boolean;
     outcome: StreamOutcome;
     error: ChatErrorInfo | null;
@@ -33,6 +43,7 @@ export const initialStreamState: StreamState = {
     assistantMessageId: null,
     modelId: null,
     text: "",
+    searches: [],
     waitingFirstDelta: false,
     outcome: "none",
     error: null,
@@ -42,6 +53,8 @@ export type StreamAction =
     | {type: "begin"; streamId: string; topicId: string; userText: string; modelId: string; regenerateOf: string | null}
     | {type: "start"; streamId: string; userMessageId: string; assistantMessageId: string; modelId: string}
     | {type: "delta"; streamId: string; text: string}
+    | {type: "toolStart"; streamId: string; id: string; query: string}
+    | {type: "toolEnd"; streamId: string; id: string; sources: ChatSource[]; failed: boolean}
     | {type: "done"; streamId: string}
     | {type: "stopped"; streamId: string}
     | {type: "interrupted"; streamId: string; error: ChatErrorInfo}
@@ -74,6 +87,15 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
             return {...state, userMessageId: action.userMessageId, assistantMessageId: action.assistantMessageId, modelId: action.modelId};
         case "delta":
             return {...state, text: state.text + action.text, waitingFirstDelta: false};
+        case "toolStart":
+            return {...state, searches: [...state.searches, {id: action.id, query: action.query, status: "running", sources: []}]};
+        case "toolEnd":
+            return {
+                ...state,
+                searches: state.searches.map(step => step.id === action.id
+                    ? {...step, status: action.failed ? "failed" : "done", sources: action.sources}
+                    : step),
+            };
         case "done":
             return {...state, status: "idle", outcome: "done", waitingFirstDelta: false};
         case "stopped":
