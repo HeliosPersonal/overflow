@@ -30,6 +30,7 @@ export default function MessageList({topicId, messages, models, onRegenerate}: {
     const draftNode = (
         <AssistantDraft
             text={draft.text}
+            searches={draft.searches}
             waitingFirstDelta={draft.waitingFirstDelta}
             interrupted={draft.outcome === "interrupted"}
             error={draft.error}
