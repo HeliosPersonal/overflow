@@ -10,7 +10,7 @@ state and provisions Overflow's own slice of each shared service.
 
 | Resource | What gets created |
 |---|---|
-| **PostgreSQL databases** | `staging_questions`, `staging_profiles`, `staging_votes`, `staging_stats`, `staging_estimations`, `production_*` variants |
+| **PostgreSQL databases** | `staging_profiles`, `staging_stats`, `staging_chats`, `staging_estimations`, `production_*` variants |
 | **TLS Secret** | Copies `cloudflare-origin` from `infra-production` → `apps-staging` + `apps-production` |
 | **ConfigMaps** | `overflow-infra-config` in `apps-staging` and `apps-production` with all connection strings pre-assembled |
 
@@ -20,21 +20,17 @@ state and provisions Overflow's own slice of each shared service.
 ### ConfigMap keys injected into pods
 
 All `.NET` services mount `overflow-infra-config` via `envFrom`. ASP.NET Core's environment variable
-provider replaces `__` with `:` (e.g. `CONNECTION_STRINGS__QUESTION_DB` → `ConnectionStrings:QUESTION_DB`).
+provider replaces `__` with `:` (e.g. `CONNECTION_STRINGS__CHAT_DB` → `ConnectionStrings:CHAT_DB`).
 In staging/production, Infisical loads the same keys and applies PascalCase conversion
-(`ConnectionStrings:QuestionDb`) which takes precedence. .NET config is case-insensitive.
+(`ConnectionStrings:ChatDb`) which takes precedence. .NET config is case-insensitive.
 
 | Key | Description |
 |---|---|
-| `CONNECTION_STRINGS__QUESTION_DB` | Postgres — question-svc |
 | `CONNECTION_STRINGS__PROFILE_DB` | Postgres — profile-svc |
-| `CONNECTION_STRINGS__VOTE_DB` | Postgres — vote-svc |
 | `CONNECTION_STRINGS__STAT_DB` | Postgres — stats-svc (Marten) |
+| `CONNECTION_STRINGS__CHAT_DB` | Postgres — chat-svc |
 | `CONNECTION_STRINGS__ESTIMATION_DB` | Postgres — estimation-svc |
 | `CONNECTION_STRINGS__MESSAGING` | RabbitMQ AMQP URL with overflow vhost |
-| `TYPESENSE_OPTIONS__CONNECTION_URL` | Typesense URL |
-| `TYPESENSE_OPTIONS__API_KEY` | Typesense API key |
-| `TYPESENSE_OPTIONS__COLLECTION_NAME` | Typesense collection (`staging_questions` / `production_questions`) |
 | `KEYCLOAK_OPTIONS__URL` | Keycloak internal URL |
 | `KEYCLOAK_OPTIONS__REALM` | `overflow-staging` / `overflow` |
 | `KEYCLOAK_OPTIONS__AUDIENCE` | `overflow-staging` / `overflow` |
@@ -48,8 +44,8 @@ In staging/production, Infisical loads the same keys and applies PascalCase conv
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │  infrastructure-helios  (separate repo / separate tf state)         │
-│  postgres · rabbitmq · typesense · keycloak · grafana-alloy · ollama│
-│  Outputs: postgres_host, rabbitmq_host, typesense_url, ...          │
+│  postgres · rabbitmq · keycloak · grafana-alloy · ollama            │
+│  Outputs: postgres_host, rabbitmq_host, ...                         │
 └────────────────────────────────┬────────────────────────────────────┘
                                  │ terraform_remote_state (azurerm)
                                  ▼
@@ -57,8 +53,8 @@ In staging/production, Infisical loads the same keys and applies PascalCase conv
 │  overflow/terraform  (this directory)                               │
 │                                                                     │
 │  null_resource  create_postgres_databases                           │
-│    → staging_questions, staging_profiles, staging_votes,            │
-│      staging_stats, staging_estimations, production_* variants      │
+│    → staging_profiles, staging_stats, staging_chats,                │
+│      staging_estimations, production_* variants                     │
 │                                                                     │
 │  kubernetes_config_map  overflow-infra-config  (apps-staging)       │
 │  kubernetes_config_map  overflow-infra-config  (apps-production)    │
@@ -67,9 +63,9 @@ In staging/production, Infisical loads the same keys and applies PascalCase conv
                                  ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │  k8s/  (Kustomize)                                                  │
-│  question-svc · profile-svc · vote-svc · stats-svc                  │
-│  search-svc · estimation-svc · notification-svc                     │
-│  data-seeder-svc · overflow-webapp                                  │
+│  chat-svc · profile-svc · stats-svc                                 │
+│  estimation-svc · notification-svc                                  │
+│  overflow-webapp                                                    │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -77,7 +73,7 @@ In staging/production, Infisical loads the same keys and applies PascalCase conv
 
 ## Prerequisites
 
-1. **`infrastructure-helios` applied** — postgres, rabbitmq, typesense must be running
+1. **`infrastructure-helios` applied** — postgres and rabbitmq must be running
 2. `ARM_*` env vars set for Azure Blob state auth
 3. Terraform ≥ 1.5 and `kubectl` configured against the cluster
 
@@ -108,7 +104,7 @@ cd terraform
 # First time only
 cp terraform.tfvars.example terraform.tfvars
 touch terraform.secret.tfvars && chmod 600 terraform.secret.tfvars
-# Fill in: pg_password, rabbit_password, typesense_api_key
+# Fill in: pg_password, rabbit_password
 
 terraform init
 terraform plan  -var-file="terraform.secret.tfvars"
@@ -158,7 +154,6 @@ Set these on the **overflow** repository under `Settings → Secrets and variabl
 |---|---|
 | `PG_PASSWORD` | PostgreSQL admin password |
 | `RABBIT_PASSWORD` | RabbitMQ admin password |
-| `TYPESENSE_API_KEY` | Typesense API key |
 
 ### App secrets
 
@@ -168,7 +163,7 @@ Set these on the **overflow** repository under `Settings → Secrets and variabl
 | `INFISICAL_CLIENT_ID` | Infisical machine identity client ID |
 | `INFISICAL_CLIENT_SECRET` | Infisical machine identity client secret |
 
-> **TL;DR** — copy `ARM_*`, `PG_PASSWORD`, `RABBIT_PASSWORD`, `TYPESENSE_API_KEY` from
+> **TL;DR** — copy `ARM_*`, `PG_PASSWORD`, `RABBIT_PASSWORD` from
 > `infrastructure-helios`. Add `INFISICAL_*` for your Infisical project.
 
 ---
@@ -179,7 +174,7 @@ Set these on the **overflow** repository under `Settings → Secrets and variabl
 |---|---|
 | `provider.tf` | Backend (azurerm), providers (kubernetes, null) |
 | `data.tf` | Remote state from infrastructure-helios + locals |
-| `variables.tf` | `pg_password`, `rabbit_password`, `typesense_api_key`, `kubeconfig_path` |
+| `variables.tf` | `pg_password`, `rabbit_password`, `kubeconfig_path` |
 | `main.tf` | TLS secret copies, null_resource DB init (local-exec), ConfigMaps |
 | `outputs.tf` | `staging_config`, `production_config`, domain outputs |
 | `terraform.tfvars.example` | Template — copy to `terraform.secret.tfvars` and fill in |

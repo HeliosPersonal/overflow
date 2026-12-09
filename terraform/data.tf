@@ -7,7 +7,6 @@
 # Actual outputs (as of latest apply):
 #   postgres_host      = "postgres.infra-production.svc.cluster.local"
 #   rabbitmq_host      = "rabbitmq.infra-production.svc.cluster.local"
-#   typesense_url      = "http://typesense.infra-production.svc.cluster.local:8108"
 #   keycloak_external  = "https://keycloak.devoverflow.org"
 #   namespace_staging  = "apps-staging"
 #   namespace_prod     = "apps-production"
@@ -29,12 +28,11 @@ data "terraform_remote_state" "infra" {
 # LOCAL VALUES FROM SHARED INFRASTRUCTURE
 # ====================================================================================
 # infrastructure-helios exposes single shared instances.
-# Overflow owns its own databases / vhosts / Typesense collections inside them.
+# Overflow owns its own databases / vhosts inside them.
 #
 # Naming conventions:
 #   PostgreSQL  → staging_<service>  /  production_<service>
 #   RabbitMQ    → vhost "overflow-staging"  /  "overflow-production"
-#   Typesense   → collection prefix "staging_overflow_" / "production_overflow_"
 # ====================================================================================
 
 locals {
@@ -50,18 +48,16 @@ locals {
 
   # Database names per service, per environment
   pg_staging_dbs = {
-    question   = "staging_questions"
     profile    = "staging_profiles"
-    vote       = "staging_votes"
     stats      = "staging_stats"
     estimation = "staging_estimations"
+    chat       = "staging_chats"
   }
   pg_production_dbs = {
-    question   = "production_questions"
     profile    = "production_profiles"
-    vote       = "production_votes"
     stats      = "production_stats"
     estimation = "production_estimations"
+    chat       = "production_chats"
   }
 
   # ---------- RabbitMQ (shared, single instance) ----------
@@ -73,11 +69,6 @@ locals {
   # Overflow-specific vhosts (isolated from other projects on same broker)
   rabbitmq_vhost_staging    = "overflow-staging"
   rabbitmq_vhost_production = "overflow-production"
-
-  # ---------- Typesense (shared, single instance) ----------
-  typesense_url  = data.terraform_remote_state.infra.outputs.typesense_url # http://typesense.infra-production.svc.cluster.local:8108
-  typesense_host = data.terraform_remote_state.infra.outputs.typesense_host
-  typesense_port = data.terraform_remote_state.infra.outputs.typesense_port # 8108
 
   # ---------- Keycloak ----------
   keycloak_internal_url = data.terraform_remote_state.infra.outputs.keycloak_internal_url # http://keycloak.infra-production.svc.cluster.local:8080

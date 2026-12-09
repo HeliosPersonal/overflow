@@ -12,10 +12,10 @@ export default function CardPicker({visible, deckValues, effectiveVote, isVoting
 }) {
     return (
         <div className={`shrink-0 z-20 pointer-events-none
-            transition-all duration-500 ease-out
+            transition-[translate,opacity] duration-500 ease-out
             ${visible ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'}`}>
             <div className="flex justify-center px-2 pb-2 pt-1 pointer-events-auto">
-                <div className="bg-content2/95 backdrop-blur-xl border border-content3/80
+                <div className="bg-content2/95 backdrop-blur-xl
                     shadow-[0_-2px_24px_rgba(0,0,0,0.10)] rounded-xl px-2 sm:px-4 py-2 sm:py-2.5 max-w-fit">
                     <div className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
                         {deckValues.map(v => {

@@ -4,14 +4,11 @@
 # Base kustomization for the Statistics Service microservice
 #
 # This service provides:
-# - Aggregated platform statistics
-# - Question/Answer counts
+# - Chat usage statistics (Marten projections)
 # - User activity metrics
-# - Trending tags calculation
-# - Hot questions algorithm
 #
 # Dependencies:
-# - RabbitMQ for receiving events (QuestionCreated, VoteCasted, etc.)
+# - RabbitMQ for receiving events (ChatTopicCreated, ChatMessageCompleted, etc.)
 # - PostgreSQL for stats persistence (or Redis for real-time)
 # ====================================================================================
 

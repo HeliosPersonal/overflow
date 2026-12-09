@@ -1,0 +1,88 @@
+import type {ChatErrorInfo} from "@/lib/chat/errors";
+
+export type StreamStatus = "idle" | "streaming" | "error";
+export type StreamOutcome = "none" | "done" | "stopped" | "interrupted";
+
+export type StreamState = {
+    /** Identifies the active request; actions from older requests are ignored. */
+    streamId: string | null;
+    status: StreamStatus;
+    /** True while an optimistic user message / assistant draft should be rendered. */
+    draftActive: boolean;
+    topicId: string | null;
+    userText: string;
+    /** Set when this stream regenerates the answer to this user message. */
+    regenerateOf: string | null;
+    userMessageId: string | null;
+    assistantMessageId: string | null;
+    modelId: string | null;
+    text: string;
+    waitingFirstDelta: boolean;
+    outcome: StreamOutcome;
+    error: ChatErrorInfo | null;
+};
+
+export const initialStreamState: StreamState = {
+    streamId: null,
+    status: "idle",
+    draftActive: false,
+    topicId: null,
+    userText: "",
+    regenerateOf: null,
+    userMessageId: null,
+    assistantMessageId: null,
+    modelId: null,
+    text: "",
+    waitingFirstDelta: false,
+    outcome: "none",
+    error: null,
+};
+
+export type StreamAction =
+    | {type: "begin"; streamId: string; topicId: string; userText: string; modelId: string; regenerateOf: string | null}
+    | {type: "start"; streamId: string; userMessageId: string; assistantMessageId: string; modelId: string}
+    | {type: "delta"; streamId: string; text: string}
+    | {type: "done"; streamId: string}
+    | {type: "stopped"; streamId: string}
+    | {type: "interrupted"; streamId: string; error: ChatErrorInfo}
+    | {type: "startFailed"; streamId: string; error: ChatErrorInfo}
+    /** Request aborted before the server accepted it: nothing to show, drop the draft (only if still current). */
+    | {type: "discard"; streamId: string}
+    | {type: "reset"};
+
+export function streamReducer(state: StreamState, action: StreamAction): StreamState {
+    if (action.type === "reset") return initialStreamState;
+
+    if (action.type === "begin") {
+        return {
+            ...initialStreamState,
+            streamId: action.streamId,
+            status: "streaming",
+            draftActive: true,
+            topicId: action.topicId,
+            userText: action.userText,
+            regenerateOf: action.regenerateOf,
+            modelId: action.modelId,
+            waitingFirstDelta: true,
+        };
+    }
+
+    if (action.streamId !== state.streamId) return state;
+
+    switch (action.type) {
+        case "start":
+            return {...state, userMessageId: action.userMessageId, assistantMessageId: action.assistantMessageId, modelId: action.modelId};
+        case "delta":
+            return {...state, text: state.text + action.text, waitingFirstDelta: false};
+        case "done":
+            return {...state, status: "idle", outcome: "done", waitingFirstDelta: false};
+        case "stopped":
+            return {...state, status: "idle", outcome: "stopped", waitingFirstDelta: false};
+        case "interrupted":
+            return {...state, status: "error", outcome: "interrupted", waitingFirstDelta: false, error: action.error};
+        case "discard":
+            return initialStreamState;
+        case "startFailed":
+            return {...state, status: "error", draftActive: false, waitingFirstDelta: false, error: action.error};
+    }
+}

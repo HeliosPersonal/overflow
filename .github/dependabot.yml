@@ -31,14 +31,11 @@ updates:
 
   - package-ecosystem: docker
     directories:
-      - /Overflow.DataSeederService
+      - /Overflow.ChatService
       - /Overflow.EstimationService
       - /Overflow.NotificationService
       - /Overflow.ProfileService
-      - /Overflow.QuestionService
-      - /Overflow.SearchService
       - /Overflow.StatsService
-      - /Overflow.VoteService
       - /webapp
     schedule:
       interval: weekly

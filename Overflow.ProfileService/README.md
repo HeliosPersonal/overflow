@@ -1,6 +1,6 @@
 # ProfileService
 
-User profiles and reputation tracking — auto-creates profiles on first authenticated request.
+User profiles — auto-creates profiles on first authenticated request.
 
 ---
 
@@ -20,7 +20,8 @@ User profiles and reputation tracking — auto-creates profiles on first authent
 
 | Route prefix | Controller           | Description                                                         |
 |--------------|----------------------|---------------------------------------------------------------------|
-| `/profiles`  | `ProfilesController` | Get/update user profiles, get current user profile (`/profiles/me`) |
+| `/profiles`  | `ProfilesController` | Get/update user profiles (`edit`, `theme`), current user (`/profiles/me`), batch lookup (`/profiles/batch`) |
+| `/profiles/admin` | `AdminController` | Admin user list, update, delete and bulk delete (delete publishes `UserDeleted`) |
 
 ---
 
@@ -40,9 +41,9 @@ This means profiles are created lazily — no explicit "create profile" API call
 
 ## Events Consumed
 
-| Event                   | Handler                        | Action                                             |
-|-------------------------|--------------------------------|----------------------------------------------------|
-| `UserReputationChanged` | `UserReputationChangedHandler` | Updates the user's reputation score in the profile |
+| Event         | Handler                | Action                                 |
+|---------------|------------------------|----------------------------------------|
+| `UserDeleted` | `UserDeletedHandler`   | Deletes the Keycloak user, then the profile row |
 
 ---
 
@@ -60,7 +61,7 @@ Overflow.ProfileService/
 ├── Middleware/
 │   └── UserProfileCreationMiddleware.cs  # Auto-creates profile on first auth request
 ├── MessageHandlers/
-│   └── UserReputationChangedHandler.cs   # Updates reputation from events
+│   └── UserDeletedHandler.cs   # Deletes the Keycloak user and profile on UserDeleted
 ├── appsettings.json
 ├── appsettings.Staging.json
 ├── appsettings.Production.json
@@ -93,15 +94,9 @@ Migrations run automatically at startup.
 
 ## Possible Improvements
 
-- **Add profile caching with cache invalidation on reputation change** — Cache frequently accessed profiles (e.g.,
-  `/profiles/me`) in-memory or via Redis with a short TTL. Invalidate the cache entry when a `UserReputationChanged`
-  event is handled, ensuring reputation updates are reflected without stale reads on every request.
 - **Support profile avatars via object storage** — Add an avatar upload endpoint that stores images in S3-compatible
   object storage (e.g., MinIO) and serves them via a CDN URL. This would replace the current placeholder-based avatar
   approach and improve user personalization.
-- **Add an activity feed endpoint** — Expose a `/profiles/{userId}/activity` endpoint that aggregates recent questions,
-  answers, and reputation changes. This would require subscribing to additional events (`QuestionCreated`,
-  `AnswerCountUpdated`) and storing a denormalized activity log.
 
 ---
 

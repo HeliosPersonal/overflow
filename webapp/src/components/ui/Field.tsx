@@ -1,6 +1,7 @@
 'use client';
 
 import type {ComponentProps, ReactNode} from 'react';
+import clsx from 'clsx';
 import {CloseButton, Description, FieldError, Input, InputGroup, Label, TextArea, TextField} from '@heroui/react';
 
 /**
@@ -32,6 +33,8 @@ type FieldChrome = {
     endContent?: ReactNode;
     isClearable?: boolean;
     onClear?: () => void;
+    /** Set when the field sits directly on the page canvas (not inside a card): lifts the fill. */
+    onCanvas?: boolean;
 };
 
 type NativeInputProps = Omit<ComponentProps<'input'>, 'className' | 'value' | 'size' | 'disabled' | 'required' | 'aria-label'>;
@@ -43,12 +46,12 @@ export type TextAreaFieldProps = Omit<FieldChrome, 'startContent' | 'endContent'
 
 function FieldShell({
     label, description, errorMessage, isInvalid, isRequired, isDisabled, className, labelClassName,
-    value, onValueChange, children, 'aria-label': ariaLabel,
+    value, onValueChange, children, 'aria-label': ariaLabel, onCanvas,
 }: FieldChrome & {children: ReactNode}) {
     return (
         <TextField
             fullWidth
-            className={className}
+            className={clsx(className, onCanvas && 'field-on-canvas')}
             aria-label={label ? undefined : ariaLabel}
             isInvalid={isInvalid}
             isRequired={isRequired}
@@ -67,7 +70,7 @@ function FieldShell({
 export function TextInput(props: TextInputProps) {
     const {
         label, description, errorMessage, isInvalid, isRequired, isDisabled, className, inputClassName,
-        labelClassName, value, onValueChange, startContent, endContent, isClearable, onClear,
+        labelClassName, value, onValueChange, startContent, endContent, isClearable, onClear, onCanvas,
         'aria-label': ariaLabel, ...inputProps
     } = props;
     const showClear = isClearable && !!value;
@@ -75,7 +78,7 @@ export function TextInput(props: TextInputProps) {
 
     return (
         <FieldShell {...{label, description, errorMessage, isInvalid, isRequired, isDisabled, className,
-            labelClassName, value, onValueChange,
+            labelClassName, value, onValueChange, onCanvas,
             'aria-label': ariaLabel ?? inputProps.placeholder}}>
             {hasAffix ? (
                 <InputGroup fullWidth>
@@ -98,12 +101,12 @@ export function TextInput(props: TextInputProps) {
 export function TextAreaField(props: TextAreaFieldProps) {
     const {
         label, description, errorMessage, isInvalid, isRequired, isDisabled, className, inputClassName,
-        labelClassName, value, onValueChange, 'aria-label': ariaLabel, ...areaProps
+        labelClassName, value, onValueChange, onCanvas, 'aria-label': ariaLabel, ...areaProps
     } = props;
 
     return (
         <FieldShell {...{label, description, errorMessage, isInvalid, isRequired, isDisabled, className,
-            labelClassName, value, onValueChange,
+            labelClassName, value, onValueChange, onCanvas,
             'aria-label': ariaLabel ?? areaProps.placeholder}}>
             <TextArea fullWidth className={inputClassName} {...areaProps} />
         </FieldShell>

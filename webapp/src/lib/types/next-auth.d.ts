@@ -8,7 +8,6 @@ declare module 'next-auth' {
         user: {
             id: string;
             displayName: string;
-            reputation: number;
             roles: string[];
             isAnonymous?: boolean;
             avatarUrl?: string | null;
@@ -23,7 +22,6 @@ declare module 'next-auth' {
     interface User {
         id: string;
         displayName: string;
-        reputation: number;
         roles: string[];
         email?: string | null;
         emailVerified?: Date | null;
@@ -42,7 +40,6 @@ declare module 'next-auth/jwt' {
         user: {
             id: string;
             displayName: string;
-            reputation: number;
             roles: string[];
             email: string;
             emailVerified: Date | null;

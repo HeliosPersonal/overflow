@@ -25,7 +25,7 @@ public class GetAdminUsersHandler(ProfileDbContext db)
                 (x.Email != null && EF.Functions.ILike(x.Email, search)));
         }
 
-        query = query.OrderByDescending(x => x.Reputation);
+        query = query.OrderBy(x => x.DisplayName);
 
         var paginationRequest = new PaginationRequest
         {
@@ -34,7 +34,7 @@ public class GetAdminUsersHandler(ProfileDbContext db)
         };
 
         var result = await query
-            .Select(x => new ProfileDto(x.Id, x.DisplayName, x.Email, x.Description, x.AvatarUrl, x.Reputation,
+            .Select(x => new ProfileDto(x.Id, x.DisplayName, x.Email, x.Description, x.AvatarUrl,
                 x.JoinedAt, x.ThemePreference))
             .ToPaginatedListAsync(paginationRequest);
 

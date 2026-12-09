@@ -1,6 +1,7 @@
 "use client";
 
 import { Profile } from "@/lib/types";
+import type React from "react";
 import { useState, useTransition } from "react";
 import EditProfileForm from "@/app/(main)/profiles/[id]/EditProfileForm";
 import { Session } from "next-auth";
@@ -14,17 +15,21 @@ import AvatarImage from "@/components/AvatarImage";
 import {Separator} from '@heroui/react';
 import {Button} from '@/components/ui/Button';
 import Snippet from '@/components/ui/Snippet';
+import {Surface} from "@/components/ui/Surface";
 
 type Props = {
   profile: Profile;
   currentUserProfile: boolean;
   session?: Session | null;
+  /** Server-rendered chat statistics (own profile) or a privacy note (other users). */
+  statsSlot?: React.ReactNode;
 };
 
 export default function ProfileDetailed({
   profile,
   currentUserProfile,
   session,
+  statsSlot,
 }: Props) {
   const [editMode, setEditMode] = useState(false);
   const [avatarSaving, startAvatarSave] = useTransition();
@@ -57,7 +62,7 @@ export default function ProfileDetailed({
       )}
 
       {/* Profile card */}
-      <div className="bg-content2 border border-content3 shadow-raise-sm rounded-2xl">
+      <Surface>
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 px-4 sm:px-5 pt-4 sm:pt-5 pb-3 sm:pb-4">
           <div className="flex items-center gap-3">
             {currentUserProfile ? (
@@ -76,7 +81,7 @@ export default function ProfileDetailed({
                     <AvatarImage
                       src={avatarSrc}
                       alt="Avatar"
-                      className="h-16 w-16 rounded-full border-2 border-primary/40 group-hover:border-primary transition-all"
+                      className="h-16 w-16 rounded-full border-2 border-primary/40 group-hover:border-primary transition-colors"
                     />
                     <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity text-white text-xs font-medium">
                       {avatarSaving ? "…" : "Edit"}
@@ -112,21 +117,18 @@ export default function ProfileDetailed({
           )}
         </div>
         <Separator />
-        <div className="px-5 py-4 text-foreground-500 font-semibold">
-          Reputation score:{" "}
-          <span className="text-foreground-800">{profile.reputation}</span>
-        </div>
-      </div>
+        <div className="px-4 sm:px-5 py-4 sm:py-5">{statsSlot}</div>
+      </Surface>
 
-      {/* Session card */}
-      {currentUserProfile && session && (
-        <div className="bg-content2 border border-content3 shadow-raise-sm rounded-2xl">
+      {/* Session debug card: dev only (the JSON contains the access token) */}
+      {process.env.NODE_ENV !== "production" && currentUserProfile && session && (
+        <Surface>
           <div className="px-5 pt-5 pb-4 text-xl font-semibold">Session</div>
           <Separator />
           <div className="px-5 py-4">
             <Snippet>{JSON.stringify(session, null, 2)}</Snippet>
           </div>
-        </div>
+        </Surface>
       )}
     </div>
   );

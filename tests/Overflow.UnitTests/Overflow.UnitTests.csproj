@@ -13,7 +13,6 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\Overflow.Common\Overflow.Common.csproj"/>
-        <ProjectReference Include="..\..\Overflow.DataSeederService\Overflow.DataSeederService.csproj"/>
         <ProjectReference Include="..\..\Overflow.EstimationService\Overflow.EstimationService.csproj"/>
     </ItemGroup>
 

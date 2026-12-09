@@ -9,10 +9,10 @@ const logger = createLogger('fetch-client');
 
 export async function fetchClient<T>(
     url: string,
-    method: 'GET' | 'POST' | 'PUT' | 'DELETE', 
-    options: Omit<RequestInit, 'body'> & {body?: unknown} = {}
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    options: Omit<RequestInit, 'body'> & {body?: unknown; allow404?: boolean} = {}
 ): Promise<FetchResponse<T>> {
-    const {body, ...rest} = options;
+    const {body, allow404, ...rest} = options;
     const apiUrl = process.env.API_URL;
     if (!apiUrl) throw new Error('Missing API URL');
 
@@ -60,7 +60,7 @@ export async function fetchClient<T>(
     const parsed = isJson ? await response.json() : await response.text();
     
     if (!response.ok) {
-        if (response.status === 404) return notFound();
+        if (response.status === 404 && !allow404) return notFound();
         
         let message = '';
         

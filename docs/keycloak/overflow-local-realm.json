@@ -97,7 +97,7 @@
       },
       {
         "name": "admin",
-        "description": "Full admin access — can manage tags and other admin-only features",
+        "description": "Full admin access — admin-only features",
         "composite": false,
         "clientRole": false
       }
@@ -208,7 +208,7 @@
     {
       "clientId": "overflow-admin",
       "name": "Overflow Admin (Local)",
-      "description": "Service account client — used by the webapp signup route and DataSeederService to create/manage users via Keycloak Admin API",
+      "description": "Service account client — used by the webapp signup route to create/manage users via Keycloak Admin API",
       "enabled": true,
       "clientAuthenticatorType": "client-secret",
       "secret": "local-overflow-admin-secret",

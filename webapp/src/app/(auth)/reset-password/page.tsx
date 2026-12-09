@@ -104,7 +104,7 @@ export default function ResetPasswordPage() {
 
                     <Card className="w-full">
                         <Card.Content className="px-6 py-8 text-center">
-                            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-danger-100">
+                            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-danger-soft">
                                 <svg
                                     className="h-6 w-6 text-danger"
                                     fill="none"
@@ -146,7 +146,7 @@ export default function ResetPasswordPage() {
 
                     <Card className="w-full">
                         <Card.Content className="px-6 py-8 text-center">
-                            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-100">
+                            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-soft">
                                 <svg
                                     className="h-6 w-6 text-success"
                                     fill="none"
@@ -190,7 +190,7 @@ export default function ResetPasswordPage() {
                     <Card.Content className="px-6 pb-6">
                         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
                             {error && (
-                                <div className="rounded-lg bg-danger-50 p-3 text-sm text-danger">
+                                <div className="rounded-lg bg-danger-soft p-3 text-sm text-danger">
                                     {error}
                                 </div>
                             )}

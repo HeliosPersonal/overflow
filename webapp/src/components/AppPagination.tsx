@@ -41,7 +41,7 @@ export default function AppPagination({totalCount}: Props) {
     };
 
     return (
-        <div className='bg-content1 border-t border-content2 flex flex-col sm:flex-row sm:justify-between items-center gap-3 pt-3 pb-4 px-4 sm:px-6'>
+        <div className='bg-content1 border-t border-content3 flex flex-col sm:flex-row sm:justify-between items-center gap-3 pt-3 pb-4 px-4 sm:px-6'>
             <div className='flex items-center gap-2'>
                 <span className='text-xs sm:text-sm text-foreground-500'>Page size: </span>
                 <div className='flex items-center gap-1'>

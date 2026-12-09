@@ -17,4 +17,15 @@ public static class ClaimsPrincipalExtensions
     public static string GetRequiredUserId(this ClaimsPrincipal user)
         => user.FindFirstValue(ClaimTypes.NameIdentifier)
            ?? throw new InvalidOperationException("User ID claim is missing from the authenticated principal.");
+
+    /// <summary>
+    /// True when the principal is an auto-created guest account (email in the anonymous domain).
+    /// Checks both the mapped <see cref="ClaimTypes.Email"/> and the raw Keycloak <c>email</c> claim.
+    /// </summary>
+    public static bool IsAnonymousGuest(this ClaimsPrincipal user)
+    {
+        var email = user.FindFirstValue(ClaimTypes.Email) ?? user.FindFirstValue("email");
+        return email is not null
+               && email.EndsWith(AuthConstants.AnonymousEmailDomain, StringComparison.OrdinalIgnoreCase);
+    }
 }

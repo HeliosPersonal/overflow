@@ -8,6 +8,5 @@ public record ProfileDto(
     string? Email,
     string? Description,
     string? AvatarUrl,
-    int Reputation,
     DateTime JoinedAt,
     ThemePreference ThemePreference);

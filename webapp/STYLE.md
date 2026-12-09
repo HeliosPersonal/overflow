@@ -31,7 +31,7 @@
 > numbered aliases `--primary-500`, `--foreground-400`, `--content2`, …) which the root layout injects
 > as an unlayered `<style>`; `globals.css` imports `@heroui/styles` and maps the aliases to Tailwind
 > via `@theme inline`. Dark/light is the `.dark` class set by `next-themes`.
-> Use token classes (`bg-primary`, `text-danger`, `bg-content2`, `text-foreground-400`, `bg-accent`, `text-muted`)
+> Use token classes (`bg-primary`, `text-danger`, `bg-content2`, `text-foreground-600`, `bg-accent`, `text-muted`)
 > so both themes work automatically. In v3 naming `primary` ≡ `accent` (both resolve to the brand colour).
 
 ---
@@ -64,6 +64,11 @@ tint (e.g. `bg-primary/10` for a subtle highlight background).
 
 These are the backgrounds that create the depth system (detailed in §1).
 
+**Reading the ladder:** the page canvas (`background`) is the floor; each step up (`content1` chrome,
+`content2` card, `content3` interactive/sunken) is a distinct tone in *both* themes. In light mode the
+canvas is a grey (zinc-100) and cards are white, so cards are lighter than the canvas, not darker or
+identical to it. Dark mode mirrors the same roles.
+
 #### Dark theme
 
 | Token | Hex | Foreground |
@@ -78,11 +83,25 @@ These are the backgrounds that create the depth system (detailed in §1).
 
 | Token | Hex | Foreground |
 |-------|-----|-----------|
-| `background` | `#FFFFFF` | — |
-| `content1` | `#ffffff` | `#11181C` |
-| `content2` | `#f4f4f5` | `#27272a` |
+| `background` | `#f4f4f5` | — |
+| `content1` | `#fafafa` | `#11181C` |
+| `content2` | `#ffffff` | `#27272a` |
 | `content3` | `#e4e4e7` | `#3f3f46` |
 | `content4` | `#d4d4d8` | `#52525b` |
+
+#### Light-theme ladder (lighter = closer)
+
+| Role | Token | Tone | Shadow |
+|---|---|---|---|
+| Page canvas | `background` | zinc-100 `#f4f4f5` (grey) | none |
+| Chrome (nav, sidebars) | `content1` | zinc-50 `#fafafa` | `shadow-raise-sm` |
+| Card | `content2` | white `#ffffff` | `shadow-raise-sm/md/lg` |
+| Interactive / sunken | `content3` | zinc-200 `#e4e4e7` | `shadow-inset-*` |
+| Inputs on a card | `--field-background` | = `content3` | HeroUI inset |
+| Inputs on the canvas | `.field-on-canvas` | = `content2` | HeroUI inset |
+
+Dark is the mirror: `#000` -> `#18181b` -> `#27272a` -> `#3f3f46`, same roles. The light ladder
+replaces the older "cards darker than canvas" behaviour: the canvas is grey and cards are lighter.
 
 ---
 
@@ -93,8 +112,8 @@ names — the theme resolves automatically.
 
 | Token | Dark hex | Light hex | Typical use |
 |-------|---------|-----------|-------------|
-| `foreground-300` | `#52525b` | `#d4d4d8` | Disabled text |
-| `foreground-400` | `#71717a` | `#a1a1aa` | Muted / timestamps / meta |
+| `foreground-300` | `#52525b` | `#d4d4d8` | Disabled / decorative only (fails AA) |
+| `foreground-400` | `#71717a` | `#a1a1aa` | Disabled / decorative only (fails AA) |
 | `foreground-500` | `#a1a1aa` | `#71717a` | Secondary / descriptions |
 | `foreground-600` | `#d4d4d8` | `#52525b` | Body copy, headings (global default) |
 | `foreground-700` | `#e4e4e7` | `#3f3f46` | Hover text |
@@ -107,8 +126,24 @@ names — the theme resolves automatically.
 
 Used **only** for status / feedback. Never repurpose these for decorative use.
 
-| Colour | DEFAULT | Tailwind class | When to use |
-|--------|---------|---------------|-------------|
+| Colour | Light DEFAULT | Dark DEFAULT | Foreground | Tailwind class | When to use |
+|--------|---------------|--------------|------------|---------------|-------------|
+| **Danger** | `#c20e4d` (danger-600) | `#f871a0` (danger-300) | white / black | `text-danger`, `bg-danger` | Errors, destructive actions, delete buttons |
+| **Success** | `#0e793c` (success-700) | `#17c964` (success-500) | white / black | `text-success`, `bg-success` | Confirmations, positive states, online indicators |
+| **Warning** | `#936316` (warning-700) | `#f5a524` (warning-500) | white / black | `text-warning`, `bg-warning` | Caution states, guest badges, archived rooms |
+| **Secondary** | `#634ca0` (secondary-600) | `#b894e8` (secondary-300) | white / black | `text-secondary`, `bg-secondary` | Supporting accent, rarely needed |
+
+The same hue serves as button fill (with its foreground on top) and as text on canvas/chrome/card,
+so each theme's DEFAULT is picked to pass AA (4.5:1) in **both** roles (`lightAccent` / `darkAccent`
+in `colors.ts`, enforced in `contrast.test.ts`). The numbered scales (`bg-danger-100`, …) are the
+same in both themes, so do not pair them with `text-danger`; for tinted backgrounds use the
+theme-aware soft tokens:
+```tsx
+<div className="bg-danger-soft text-danger">   {/* soft error banner */}
+<div className="bg-success-soft text-success"> {/* soft success badge */}
+```
+
+--------|---------|---------------|-------------|
 | **Danger** | `#f31260` | `text-danger`, `bg-danger` | Errors, destructive actions, delete buttons |
 | **Success** | `#17c964` | `text-success`, `bg-success` | Confirmations, positive states, online indicators |
 | **Warning** | `#f5a524` | `text-warning`, `bg-warning` | Caution states, guest badges, archived rooms |
@@ -153,10 +188,10 @@ The transcript puts it plainly:
 
 | Level | Token | Dark hex | Light hex | Rule |
 |-------|-------|----------|-----------|------|
-| 0 — Page canvas | `bg-background` | `#000000` | `#FFFFFF` | The floor. Everything sits on top of this. |
-| 1 — Chrome | `bg-content1` | `#18181b` | `#ffffff` | Persistent UI shell: TopNav, sidebars, sticky headers, pagination strip |
-| 2 — Card | `bg-content2` | `#27272a` | `#f4f4f5` | Content cards, panels, section blocks — pop off the canvas |
-| 3 — Interactive | `bg-content3` | `#3f3f46` | `#e4e4e7` | Active nav item, selected option, stats sidebar, tag chips |
+| 0 — Page canvas | `bg-background` | `#000000` | `#f4f4f5` | The floor. Everything sits on top of this. |
+| 1 — Chrome | `bg-content1` | `#18181b` | `#fafafa` | Persistent UI shell: TopNav, sidebars, sticky headers, pagination strip |
+| 2 — Card | `bg-content2` | `#27272a` | `#ffffff` | Content cards, panels, section blocks — pop off the canvas |
+| 3 — Interactive | `bg-content3` | `#3f3f46` | `#e4e4e7` | Active nav item, selected option, stats sidebar |
 | 4 — Active focus | `bg-content4` | `#52525b` | `#d4d4d8` | Pressed state, deepest highlight |
 
 **Never place two adjacent surfaces on the same level.** If they look identical, one needs to move up or down.
@@ -166,8 +201,8 @@ The transcript puts it plainly:
 ```
 bg-background  ← <body>, <main> canvas
   ├── bg-content1  ← TopNav, left sidebar, right sidebar, sticky header, pagination strip
-  │     └── bg-content2  ← question cards, CTA panels, sidebar widgets (TrendingTags, TopUsers)
-  │           ├── bg-content3  ← stats column inside QuestionCard, tag chips, active nav item,
+  │     └── bg-content2  ← cards, CTA panels, sidebar widgets (PopularModels)
+  │           ├── bg-content3  ← inner wells, active nav item,
   │           │                  table inside a card (sunken via shadow-inset)
   │           └── bg-content4  ← pressed/focus states only
 ```
@@ -179,17 +214,44 @@ bg-background  ← <body>, <main> canvas
 - **Sink** something → keep it at the parent's level or one darker, add `shadow-inset-sm/md`.
   Tables, input tracks, progress bars, code blocks — things you look *into*.
 
-### 1.5 Current violations to fix
+### 1.5 Historical fixes
 
-| File | Current | Should be |
+| File | Was | Now |
 |------|---------|-----------|
 | `app/layout.tsx` (body) | `dark:bg-default-50` | `bg-background` ✅ fixed |
 | `app/(main)/layout.tsx` (main) | `bg-content1` | `bg-background` ✅ fixed |
 | `app/(main)/layout.tsx` (aside) | raw hex | `bg-content1` ✅ fixed |
-| `questions/page.tsx` sticky header | raw hex | `bg-content1` ✅ fixed |
-| `questions/page.tsx` list items | flat dividers | `bg-content2` cards ✅ fixed |
 | `TopNav` | raw hex + border-b | `bg-content1 shadow-raise-sm` ✅ fixed |
-| `TrendingTags` / `TopUsers` | raw hex + border | `bg-content2 shadow-raise-sm` ✅ fixed |
+
+### 1.6 Use `Surface`, not hand-rolled card classes
+
+`src/components/ui/Surface.tsx` encapsulates the tone + shadow pair and never adds a border.
+
+```tsx
+<Surface className="p-5">…</Surface>                         {/* level-2 raised card */}
+<Surface level={3} variant="sunken">…</Surface>              {/* well/table inside a card */}
+<Surface as="aside" level={1} variant="flat" rounded={false}>…</Surface> {/* chrome */}
+```
+
+Props: `level` (1 | 2 | 3, default 2), `variant` (`raised` | `sunken` | `flat`), `elevation`
+(`sm` | `md` | `lg`), `interactive` (raised only: adds `transition-shadow hover:shadow-raise-lg`),
+`rounded` (`true` = `rounded-2xl`, `false` = none, or a radius class) and `as` (element tag).
+Source: [`src/components/ui/Surface.tsx`](src/components/ui/Surface.tsx).
+
+```tsx
+<Surface interactive className="p-4 cursor-pointer">…</Surface>  {/* clickable card */}
+```
+
+New card-like blocks must use `Surface` rather than hand-rolled `bg-content* shadow-*` classes.
+
+```tsx
+// when you need classes only
+className={clsx(surfaceClasses({interactive: true}), "p-4")}
+```
+
+`npm run lint:design` (also in CI) fails on `bg-content*` + neutral `border`, on `bg-content1`
+page canvases, and on hex colours in markup. Classes passed to one `cn()`/`clsx()`/`twMerge()` call are checked together. Suppress a deliberate exception with a
+`design-lint-ignore` comment on the same or previous line.
 
 ---
 
@@ -251,7 +313,11 @@ Interactive cards always animate the shadow on hover, never the background:
 className="shadow-raise-sm hover:shadow-raise-lg transition-shadow duration-200"
 ```
 
-Do **not** use `transition-all` — it causes layout recalculations. Target `transition-shadow` only.
+Buttons follow the same rule (§7.10): the default (primary) variant is `shadow-raise-sm
+hover:shadow-raise-md active:shadow-inset-sm`, applied by the `Button` wrapper
+(`buttonShadowClasses`); ghost/outline/tertiary carry no shadow.
+
+Do **not** use `transition-all` — it causes layout recalculations. List the properties instead: `transition-shadow`, `transition-colors`, or `transition-[width,padding]` / `transition-[translate,opacity]` (Tailwind 4 animates `translate`/`scale` as their own properties). `npm run lint:design` does not catch this; review by hand.
 
 ### 2.6 Choosing the right shadow
 
@@ -290,8 +356,8 @@ Defined globally in `globals.css` — do not override per-component unless stric
 | Primary label / heading | `text-foreground-800` | `#f4f4f5` | `#27272a` |
 | Body copy | `text-foreground-600` | `#d4d4d8` | `#52525b` |
 | Secondary / description | `text-foreground-500` | `#a1a1aa` | `#71717a` |
-| Muted / meta / timestamps | `text-foreground-400` | `#71717a` | `#a1a1aa` |
-| Disabled | `text-foreground-300` | `#52525b` | `#d4d4d8` |
+| Muted / meta / timestamps | `text-foreground-500` (cards only; `-600` on canvas) | `#a1a1aa` | `#71717a` |
+| Disabled (needs `design-lint-ignore`) | `text-foreground-300` | `#52525b` | `#d4d4d8` |
 
 ### 3.3 Background-text compensation rule
 
@@ -312,6 +378,21 @@ Before reaching for a larger `font-size`, try:
 2. Darker `text-foreground-*` shade
 
 Reserve size increases for genuine heading jumps.
+
+#### Text-contrast policy (enforced by `theme/contrast.test.ts`, both themes)
+
+| Text sits on | Body/small text min | Large text (>=18.66px bold / 24px) | Never |
+|---|---|---|---|
+| canvas (`bg-background`) | `foreground-600` | `foreground-500` | `-400`, `-300` |
+| chrome / card (`content1/2`) | `foreground-500` | `foreground-500` | `-400`, `-300` |
+| interactive / sunken (`content3`) | `foreground-600` | `foreground-600` | `-400`, `-300` |
+
+Measured ratios (light / dark): on the canvas `foreground-600` is 7.03 / 14.21 and `foreground-500`
+is 4.40 / 8.19 (so `-500` on the canvas is large text only); on a card `foreground-500` is
+4.83 / 5.81; on `content3` `foreground-600` is 6.09 / 7.07.
+
+`foreground-300/400` are banned for text (`lint:design` rule `weak-text`). Disabled text and purely
+decorative icons need a `design-lint-ignore` comment with a reason.
 
 ---
 
@@ -383,7 +464,7 @@ default  →  hover  →  active/pressed  →  focused
 | Hover | `bg-content2` | `shadow-raise-lg` | `text-foreground-700` |
 | Active / Selected | `bg-content3` | `shadow-raise-sm` | `text-foreground-800` |
 | Focused | `bg-content2` | `shadow-raise-sm` + `ring-2 ring-primary/40` | `text-foreground-800` |
-| Disabled | `bg-content1` | none | `text-foreground-300 opacity-50` |
+| Disabled | `bg-content1` | none | `text-foreground-300 opacity-50` (`design-lint-ignore`) |
 
 ### 6.2 Selected state always uses a lighter background
 
@@ -423,12 +504,12 @@ No `border-r` on the aside — `bg-content1` sidebar next to `bg-background` mai
 
 ---
 
-### 7.2 Question list
+### 7.2 Card list on canvas
 
 ```
 bg-background (canvas)
-  └── bg-content2 rounded-xl shadow-raise-sm     ← question card (raised off canvas)
-        └── bg-content3 px-4 py-4                ← stats column (lighter inner layer)
+  └── bg-content2 rounded-xl shadow-raise-sm     ← card (raised off canvas)
+        └── bg-content3 px-4 py-4                ← inner well (lighter inner layer)
 ```
 
 ```tsx
@@ -436,13 +517,13 @@ bg-background (canvas)
 <div className='flex flex-col gap-2 p-4'>
   <div className='w-full flex bg-content2 rounded-xl shadow-raise-sm
                   hover:shadow-raise-lg transition-shadow duration-200'>
-    <QuestionCard question={question} />
+    {/* card content */}
   </div>
 </div>
 
-{/* Stats column inside card — one step lighter */}
+{/* Inner well inside card — one step lighter */}
 <div className='bg-content3 px-4 py-4 text-foreground-500'>
-  {/* votes / answers / views */}
+  {/* secondary info */}
 </div>
 ```
 
@@ -462,7 +543,10 @@ surfaces (`content1` chrome vs `background` canvas) are adjacent and need a cris
 
 ---
 
-### 7.4 Sidebar widgets (TrendingTags, TopUsers)
+### 7.4 Sidebar widgets (PopularModels)
+
+The right sidebar is shown on `/profiles*` only (`src/lib/layout.ts`); chat and the other pages are
+full-width. The PopularModels widget lives in the profile sidebar only.
 
 ```
 bg-content1 (right sidebar chrome)
@@ -505,18 +589,24 @@ Tables hold dense data — recessed into their parent card.
 
 ```tsx
 <div className="bg-content1 rounded-xl shadow-inset-md overflow-hidden">
-  <table className="w-full text-sm">   {/* plain <table>; th/td use text-foreground-400 / -600 */}
+  <table className="w-full text-sm">   {/* plain <table>; th/td use text-foreground-500 / -600 */}
 ```
 
 ---
 
 ### 7.8 Inputs & Textareas
 
+Use the wrappers `TextInput`, `TextAreaField` (`src/components/ui/Field.tsx`) and `SelectField`
+(`src/components/ui/SelectField.tsx`). Their fill is `content3` (sunken) so they read on cards and
+chrome. When a field sits directly on the page canvas (not inside a card), pass `onCanvas`, which
+switches the fill to `content2` via `.field-on-canvas`.
+
 ```tsx
-<input className="bg-content1 rounded-lg px-3 py-2 shadow-inset-sm
-                  text-foreground-800 placeholder:text-foreground-400
-                  focus:outline-none focus:ring-2 focus:ring-primary/40" />
+<TextInput label="Name" {...register("name")} />              {/* on a card */}
+<TextInput label="Search" onCanvas {...register("q")} />      {/* directly on the canvas */}
 ```
+
+For a raw `<input>`: `bg-content3` on cards, `bg-content2` on the canvas, plus `shadow-inset-sm`.
 
 ---
 
@@ -536,7 +626,7 @@ Tables hold dense data — recessed into their parent card.
 ### 7.10 Buttons
 
 ```tsx
-// Primary (v3 default variant) — raised, pressed = sunken
+// Primary (v3 default variant) — raised, pressed = sunken (applied automatically by the Button wrapper)
 <Button className="shadow-raise-sm hover:shadow-raise-md active:shadow-inset-sm
                    transition-shadow duration-150" />
 
@@ -547,20 +637,7 @@ Tables hold dense data — recessed into their parent card.
 
 ---
 
-### 7.11 Tag chips
-
-Chips live inside `bg-content2` cards → use `bg-content3` so they are one step lighter:
-
-```tsx
-<Chip variant='soft' size='sm'
-      className='bg-content3 text-foreground-600 hover:bg-content4 transition-colors'>
-  {slug}
-</Chip>
-```
-
----
-
-### 7.12 Option / Radio cards
+### 7.11 Option / Radio cards
 
 ```tsx
 {/* Wrapper card on canvas */}
@@ -570,6 +647,14 @@ Chips live inside `bg-content2` cards → use `bg-content3` so they are one step
   {/* Selected — raised and highlighted */}
   <div className="bg-content3 rounded-xl p-3 shadow-raise-sm ring-2 ring-primary/30 text-foreground-800">
 ```
+
+### 7.12 Chat surfaces
+
+- Sidebar column = `Surface level={1} variant="flat" rounded={false}`; the active topic row is `bg-content3 shadow-raise-sm`; hover is `hover:bg-content2`.
+- User bubble = `Surface level={3}`; assistant bubble = `Surface level={2}`; fenced code = `Surface level={3} variant="sunken"`.
+- Composer = `Surface level={2}` (raised). No borders between tonal levels.
+- Chat is full-width: the right sidebar is shown on `/profiles*` only (`src/lib/layout.ts`).
+- Syntax colours are mapped to theme tokens in `globals.css` (`.hljs-*`: dark shades in light, light shades under `.dark`, since code sits on `content3`); never import a highlight.js theme with hex colours. `contrast.test.ts` parses those rules and checks AA.
 
 ---
 
@@ -697,7 +782,8 @@ Run through this before merging any UI change:
 - [ ] Every card has at least `shadow-raise-sm`
 - [ ] Tables / inputs have `shadow-inset-sm` or `shadow-inset-md`
 - [ ] Interactive cards have `hover:shadow-raise-lg transition-shadow`
-- [ ] Primary buttons use `active:shadow-inset-sm`
+- [ ] Primary buttons use `active:shadow-inset-sm` (the `Button` wrapper does this)
+- [ ] Clickable cards use `Surface interactive`
 
 ### Borders
 - [ ] No `border-neutral-*` in component files (use `border-content2`)
@@ -706,10 +792,13 @@ Run through this before merging any UI change:
 
 ### Typography
 - [ ] Active/selected text is darker (`text-foreground-700/800`) when background is lighter
-- [ ] Muted info uses `text-foreground-400`, not `text-gray-*` or `text-neutral-*`
+- [ ] Text on the canvas is `foreground-600` or darker (`-500` only for large text)
+- [ ] No `text-foreground-300/400` (disabled/decorative needs `design-lint-ignore` + reason)
+- [ ] Muted info uses `text-foreground-500` on cards, not `text-gray-*` or `text-neutral-*`
 
 ### Theme
-- [ ] Tested in light mode
+- [ ] Tested in light mode and dark mode, at desktop width and 375 px
+- [ ] A field placed directly on the canvas has `onCanvas`
 - [ ] No raw `bg-white`, `dark:bg-[#…]`, `text-white`, `text-black` in component JSX
 - [ ] No `transition-all` — use specific transition properties (`transition-shadow`, `transition-colors`)
 

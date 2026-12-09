@@ -4,7 +4,7 @@ Infisical (https://eu.infisical.com) is the source of truth for runtime secrets.
 
 Related: [Keycloak](./KEYCLOAK_SETUP.md) · [Google sign-in](./GOOGLE_AUTH_SETUP.md) · [Infrastructure](./INFRASTRUCTURE.md) · [Terraform](../terraform/README.md)
 
-**Naming:** `SCREAMING_SNAKE_CASE`. A double underscore (`__`) is a section separator: `CONNECTION_STRINGS__QUESTION_DB` binds to `ConnectionStrings:QUESTION_DB` in .NET. Config keys are case-insensitive.
+**Naming:** `SCREAMING_SNAKE_CASE`. A double underscore (`__`) is a section separator: `CONNECTION_STRINGS__CHAT_DB` binds to `ConnectionStrings:CHAT_DB` in .NET. Config keys are case-insensitive.
 
 ## How Secrets Flow
 
@@ -21,10 +21,10 @@ Related: [Keycloak](./KEYCLOAK_SETUP.md) · [Google sign-in](./GOOGLE_AUTH_SETUP
 | Folder | Contents | Synced to GitHub Actions |
 |---|---|---|
 | `/infisical` | Infisical bootstrap credentials | Yes (all three) |
-| `/infra` | Azure credentials, Postgres / RabbitMQ / Typesense credentials, Cloudflare token, kubeconfig | Yes (`ARM_*`, `PG_PASSWORD`, `RABBIT_PASSWORD`, `TYPESENSE_API_KEY`) |
+| `/infra` | Azure credentials, Postgres / RabbitMQ credentials, Cloudflare token, kubeconfig | Yes (`ARM_*`, `PG_PASSWORD`, `RABBIT_PASSWORD`) |
 | `/app/connections` | Connection strings | No |
 | `/app/auth` | Keycloak and NextAuth secrets | No |
-| `/app/services` | Mailgun, Typesense, notification key, AI user, OTLP headers | No |
+| `/app/services` | Mailgun, notification key, OTLP headers, leftover AI user secrets | No |
 | `/app/google` | Google OAuth reference copies (not read at runtime) | No |
 
 | Infisical env | Namespace | `ASPNETCORE_ENVIRONMENT` | `APP_ENV` (webapp) |
@@ -49,7 +49,6 @@ Do not move or rename these. The folder already exists and is synced to GitHub.
 | `ARM_CLIENT_ID`, `ARM_CLIENT_SECRET`, `ARM_TENANT_ID`, `ARM_SUBSCRIPTION_ID` | Terraform (Azure state backend) |
 | `PG_PASSWORD` | Terraform → `TF_VAR_pg_password` |
 | `RABBIT_PASSWORD` | Terraform → `TF_VAR_rabbit_password` |
-| `TYPESENSE_API_KEY` | Terraform → `TF_VAR_typesense_api_key` |
 | `CLOUDFLARE_API_TOKEN` | DDNS / infrastructure scripts (infrastructure-helios) |
 | `KUBECONFIG` | Emergency access from external tooling |
 
@@ -58,9 +57,7 @@ Do not move or rename these. The folder already exists and is synced to GitHub.
 | Key | Consumer |
 |---|---|
 | `CONNECTION_STRINGS__MESSAGING` | All services (RabbitMQ) |
-| `CONNECTION_STRINGS__QUESTION_DB` | question-svc |
 | `CONNECTION_STRINGS__PROFILE_DB` | profile-svc |
-| `CONNECTION_STRINGS__VOTE_DB` | vote-svc |
 | `CONNECTION_STRINGS__STAT_DB` | stats-svc |
 | `CONNECTION_STRINGS__ESTIMATION_DB` | estimation-svc |
 | `CONNECTION_STRINGS__REDIS` | estimation-svc |
@@ -71,10 +68,9 @@ These duplicate what Terraform writes to `overflow-infra-config`. They act as a 
 
 | Key | Consumer |
 |---|---|
-| `TYPESENSE_OPTIONS__API_KEY`, `TYPESENSE_OPTIONS__CONNECTION_URL` | search-svc |
 | `MAILGUN__API_KEY` | notification-svc |
 | `NOTIFICATION__INTERNAL_API_KEY` | notification-svc and webapp (`X-Api-Key` for server-to-server sends) |
-| `AI_ANSWER_OPTIONS__AI_EMAIL`, `AI_ANSWER_OPTIONS__AI_PASSWORD` | data-seeder-svc (the AI user's Keycloak login) |
+| `AI_ANSWER_OPTIONS__AI_EMAIL`, `AI_ANSWER_OPTIONS__AI_PASSWORD` | none: the AI user's Keycloak login of the removed AI answer service; no running service reads these, an operator may delete them |
 | `OTEL_EXPORTER_OTLP_HEADERS` | All .NET services |
 
 ### `/app/auth`
@@ -91,9 +87,9 @@ These duplicate what Terraform writes to `overflow-infra-config`. They act as a 
 | `KEYCLOAK_OPTIONS__ADMIN_CLIENT_ID` (`overflow-admin`) | Webapp signup, guest, upgrade, and reset routes; AI Answer Service |
 | `KEYCLOAK_OPTIONS__ADMIN_CLIENT_SECRET` | Same as above |
 | `KEYCLOAK_OPTIONS__NEXT_JS_CLIENT_ID` (`overflow-web`) | AI Answer Service |
-| `KEYCLOAK_OPTIONS__NEXT_JS_CLIENT_SECRET` | AI Answer Service |
+| `KEYCLOAK_OPTIONS__NEXT_JS_CLIENT_SECRET` | none: used by the removed AI answer service |
 
-The `NEXT_JS_*` keys are used by the AI Answer Service (`data-seeder-svc`), which is deployed in both staging and production.
+The `NEXT_JS_*` keys belonged to the removed AI answer service; no running service reads them.
 
 ### `/app/google` (reference only)
 
@@ -103,10 +99,10 @@ The `NEXT_JS_*` keys are used by the AI Answer Service (`data-seeder-svc`), whic
 
 ## GitHub Actions Integration
 
-Infisical → Project → Integrations → GitHub syncs these 10 secrets:
+Infisical → Project → Integrations → GitHub syncs these 9 secrets:
 
 - From `/infisical`: `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `INFISICAL_PROJECT_ID`
-- From `/infra`: `ARM_CLIENT_ID`, `ARM_CLIENT_SECRET`, `ARM_TENANT_ID`, `ARM_SUBSCRIPTION_ID`, `PG_PASSWORD`, `RABBIT_PASSWORD`, `TYPESENSE_API_KEY`
+- From `/infra`: `ARM_CLIENT_ID`, `ARM_CLIENT_SECRET`, `ARM_TENANT_ID`, `ARM_SUBSCRIPTION_ID`, `PG_PASSWORD`, `RABBIT_PASSWORD`
 
 Nothing else is stored in GitHub.
 

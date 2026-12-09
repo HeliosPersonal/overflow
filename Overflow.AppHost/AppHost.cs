@@ -1,5 +1,3 @@
-using Overflow.Common;
-
 var builder = DistributedApplication.CreateBuilder(args);
 
 #pragma warning disable ASPIRECERTIFICATES001
@@ -19,23 +17,10 @@ var postgres = builder
     .WithDataVolume("postgres-data")
     .WithPgWeb();
 
-var typesenseApiKey = builder.Configuration[ConfigurationKeys.TypesenseApiKey]
-                      ?? throw new InvalidOperationException("Could not get typesense api key");
-
-var typesense = builder.AddContainer("typesense", "typesense/typesense", "29.0")
-    .WithArgs("--data-dir", "/data", "--api-key", typesenseApiKey, "--enable-cors")
-    .WithVolume("typesense-data", "/data")
-    .WithEnvironment("TYPESENSE_OPTIONS__API_KEY", typesenseApiKey)
-    .WithHttpEndpoint(8108, 8108, name: "typesense")
-    .WithHttpHealthCheck("/health", endpointName: "typesense");
-
-var typesenseReference = typesense.GetEndpoint("typesense");
-
-var questionDb = postgres.AddDatabase("questionDb");
 var profileDb = postgres.AddDatabase("profileDb");
 var statDb = postgres.AddDatabase("statDb");
-var voteDb = postgres.AddDatabase("voteDb");
 var estimationDb = postgres.AddDatabase("estimationDb");
+var chatDb = postgres.AddDatabase("chatDb");
 
 var rabbitmq = builder.AddRabbitMQ("messaging")
     .WithDataVolume("rabbitmq-data")
@@ -50,24 +35,11 @@ var redis = builder
 #pragma warning restore ASPIRECERTIFICATES001
     .WithDataVolume("redis-data");
 
-var questionService = builder.AddDotnetProject("question-svc", "../Overflow.QuestionService")
-    .WithReference(keycloak)
-    .WithReference(questionDb)
-    .WithReference(rabbitmq)
-    .WithReference(redis, "question-redis")
-    .WaitFor(keycloak)
-    .WaitFor(questionDb)
-    .WaitFor(rabbitmq)
-    .WaitFor(redis);
+var ollama = builder.AddContainer("ollama", "ollama/ollama", "latest")
+    .WithVolume("ollama-data", "/root/.ollama")
+    .WithHttpEndpoint(port: 11434, targetPort: 11434, name: "ollama");
 
-var searchService = builder.AddDotnetProject("search-svc", "../Overflow.SearchService")
-    .WithEnvironment("TypesenseOptions__ConnectionUrl", typesenseReference)
-    .WithEnvironment("TypesenseOptions__ApiKey", typesenseApiKey)
-    .WithEnvironment("TypesenseOptions__CollectionName", "local_questions")
-    .WithReference(typesenseReference)
-    .WithReference(rabbitmq)
-    .WaitFor(typesense)
-    .WaitFor(rabbitmq);
+var ollamaReference = ollama.GetEndpoint("ollama");
 
 var profileService = builder.AddDotnetProject("profile-svc", "../Overflow.ProfileService")
     .WithReference(keycloak)
@@ -78,19 +50,14 @@ var profileService = builder.AddDotnetProject("profile-svc", "../Overflow.Profil
     .WaitFor(rabbitmq);
 
 var statService = builder.AddDotnetProject("stat-svc", "../Overflow.StatsService")
+    .WithReference(keycloak)
     .WithReference(statDb)
     .WithReference(rabbitmq)
     .WithReference(redis, "stat-redis")
+    .WaitFor(keycloak)
     .WaitFor(statDb)
     .WaitFor(rabbitmq)
     .WaitFor(redis);
-
-var voteService = builder.AddDotnetProject("vote-svc", "../Overflow.VoteService")
-    .WithReference(voteDb)
-    .WithReference(rabbitmq)
-    .WaitFor(keycloak)
-    .WaitFor(voteDb)
-    .WaitFor(rabbitmq);
 
 var estimationService = builder.AddDotnetProject("estimation-svc", "../Overflow.EstimationService")
     .WithReference(keycloak)
@@ -107,39 +74,30 @@ var notificationService = builder.AddDotnetProject("notification-svc", "../Overf
     .WaitFor(keycloak)
     .WaitFor(rabbitmq);
 
+var chatService = builder.AddDotnetProject("chat-svc", "../Overflow.ChatService")
+    .WithReference(keycloak)
+    .WithReference(chatDb)
+    .WithReference(rabbitmq)
+    .WithReference(redis, "chat-redis")
+    .WithEnvironment("ChatProviders__Ollama__Url", ollamaReference)
+    .WaitFor(keycloak)
+    .WaitFor(chatDb)
+    .WaitFor(rabbitmq)
+    .WaitFor(redis)
+    .WaitFor(ollama);
+
 var yarp = builder
     .AddYarp("gateway")
     .WithHostPort(8001)
     .WithContainerRuntimeArgs("--add-host", "host.docker.internal:host-gateway")
     .WithConfiguration(yarpBuilder =>
     {
-        yarpBuilder.AddRoute("/questions/{**catch-all}", questionService);
-        yarpBuilder.AddRoute("/tags/{**catch-all}", questionService);
-        yarpBuilder.AddRoute("/search/{**catch-all}", searchService);
         yarpBuilder.AddRoute("/profiles/{**catch-all}", profileService);
         yarpBuilder.AddRoute("/stats/{**catch-all}", statService);
-        yarpBuilder.AddRoute("/votes/{**catch-all}", voteService);
         yarpBuilder.AddRoute("/estimation/{**catch-all}", estimationService);
         yarpBuilder.AddRoute("/notifications/{**catch-all}", notificationService);
+        yarpBuilder.AddRoute("/chats/{**catch-all}", chatService);
     });
-
-var ollama = builder.AddContainer("ollama", "ollama/ollama", "latest")
-    .WithVolume("ollama-data", "/root/.ollama")
-    .WithHttpEndpoint(port: 11434, targetPort: 11434, name: "ollama");
-
-var ollamaReference = ollama.GetEndpoint("ollama");
-
-var dataSeeder = builder.AddDotnetProject("data-seeder-svc", "../Overflow.DataSeederService")
-    .WithReference(keycloak)
-    .WithReference(rabbitmq)
-    .WithEnvironment("AiAnswerOptions__QuestionServiceUrl", yarp.GetEndpoint("http"))
-    .WithEnvironment("AiAnswerOptions__ProfileServiceUrl", yarp.GetEndpoint("http"))
-    .WithEnvironment("AiAnswerOptions__LlmApiUrl", ollamaReference)
-    .WaitFor(keycloak)
-    .WaitFor(rabbitmq)
-    .WaitFor(questionService)
-    .WaitFor(profileService)
-    .WaitFor(ollama);
 
 var webapp = builder.AddJavaScriptApp("webapp", "../webapp", "dev")
     .WithReference(keycloak)

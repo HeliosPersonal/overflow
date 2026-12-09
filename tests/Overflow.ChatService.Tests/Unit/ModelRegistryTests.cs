@@ -1,0 +1,76 @@
+using Overflow.ChatService.Llm;
+using Overflow.ChatService.Options;
+using OllamaSharp.Models;
+
+namespace Overflow.ChatService.Tests.Unit;
+
+public class ModelRegistryTests
+{
+    private static ModelRegistry Create() => new(
+        Microsoft.Extensions.Options.Options.Create(new ChatModelsOptions
+        {
+            Default = "qwen3.5:4b",
+            Models =
+            [
+                new ChatModelOptions { Id = "qwen3.5:4b", Provider = "ollama", DisplayName = "Qwen", ContextWindow = 32768 },
+                new ChatModelOptions { Id = "llama3.2:3b", Provider = "ollama", DisplayName = "Llama", ContextWindow = 8192 },
+            ],
+        }),
+        Microsoft.Extensions.Options.Options.Create(new OllamaProviderOptions { Url = "http://localhost:11434" }));
+
+    [Fact]
+    public void Find_ReturnsConfiguredModel_OrNull()
+    {
+        using var registry = Create();
+        Assert.Equal(8192, registry.Find("llama3.2:3b")!.ContextWindow);
+        Assert.Null(registry.Find("gpt-x"));
+    }
+
+    [Fact]
+    public void GetClient_IsCachedPerModel()
+    {
+        using var registry = Create();
+        Assert.Same(registry.GetClient("qwen3.5:4b"), registry.GetClient("qwen3.5:4b"));
+    }
+
+    [Fact]
+    public void GetClient_ThrowsForUnknownModel()
+    {
+        using var registry = Create();
+        Assert.Throws<ArgumentException>(() => registry.GetClient("gpt-x"));
+    }
+
+    [Fact]
+    public void CreateOptions_SetsModel_MaxTokens_AndDisablesThinking()
+    {
+        using var registry = Create();
+        var options = registry.CreateOptions("qwen3.5:4b", 512);
+
+        Assert.Equal("qwen3.5:4b", options.ModelId);
+        Assert.Equal(512, options.MaxOutputTokens);
+        Assert.NotNull(options.AdditionalProperties);
+        Assert.Equal(false, options.AdditionalProperties![OllamaOption.Think.Name]);
+    }
+
+    [Fact]
+    public void Validator_RejectsDefaultNotInList()
+    {
+        var result = new ChatModelsOptionsValidator().Validate(null, new ChatModelsOptions
+        {
+            Default = "missing",
+            Models = [new ChatModelOptions { Id = "a", Provider = "ollama", DisplayName = "A", ContextWindow = 1000 }],
+        });
+        Assert.True(result.Failed);
+    }
+
+    [Fact]
+    public void Validator_RejectsUnsupportedProvider()
+    {
+        var result = new ChatModelsOptionsValidator().Validate(null, new ChatModelsOptions
+        {
+            Default = "a",
+            Models = [new ChatModelOptions { Id = "a", Provider = "openai", DisplayName = "A", ContextWindow = 1000 }],
+        });
+        Assert.True(result.Failed);
+    }
+}

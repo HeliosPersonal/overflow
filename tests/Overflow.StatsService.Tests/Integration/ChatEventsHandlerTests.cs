@@ -1,0 +1,83 @@
+using Overflow.Contracts;
+using Overflow.StatsService.Infrastructure;
+using Overflow.StatsService.MessageHandlers;
+using Overflow.StatsService.Models;
+using Overflow.StatsService.Tests.Infrastructure;
+
+namespace Overflow.StatsService.Tests.Integration;
+
+[Collection(MartenCollection.Name)]
+public class ChatEventsHandlerTests(MartenFixture fx)
+{
+    private StatsWriteGate Gate => new(fx.ConnectionString);
+
+    [DockerFact]
+    public async Task Completed_AppendsToUserStream_AndProjects()
+    {
+        var user = $"u-{Guid.NewGuid():N}";
+        var model = $"m-{Guid.NewGuid():N}";
+        var at = new DateTime(2031, 4, 1, 9, 0, 0, DateTimeKind.Utc);
+
+        await using (var s = fx.Store.LightweightSession())
+        {
+            await ChatEventsHandler.Handle(TestEvents.Completed(user, model, at: at), s, Gate, default);
+        }
+
+        await using var q = fx.Store.QuerySession();
+        var events = await q.Events.FetchStreamAsync(user);
+        Assert.Single(events);
+        Assert.IsType<ChatMessageCompleted>(events[0].Data);
+        Assert.Equal(1, (await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, new DateOnly(2031, 4, 1))))!.Messages);
+    }
+
+    [DockerFact]
+    public async Task AllFourEventTypes_AreAppendedToTheSameStream()
+    {
+        var user = $"u-{Guid.NewGuid():N}";
+        var at = new DateTime(2031, 4, 2, 9, 0, 0, DateTimeKind.Utc);
+
+        await using (var s = fx.Store.LightweightSession())
+        {
+            await ChatEventsHandler.Handle(TestEvents.TopicCreated(user, at: at), s, Gate, default);
+        }
+        await using (var s = fx.Store.LightweightSession())
+        {
+            await ChatEventsHandler.Handle(TestEvents.Completed(user, at: at), s, Gate, default);
+        }
+        await using (var s = fx.Store.LightweightSession())
+        {
+            await ChatEventsHandler.Handle(TestEvents.Rated(null, ChatRating.Up, user, at: at), s, Gate, default);
+        }
+        await using (var s = fx.Store.LightweightSession())
+        {
+            await ChatEventsHandler.Handle(TestEvents.TopicDeleted(user, at), s, Gate, default);
+        }
+
+        await using var q = fx.Store.QuerySession();
+        var events = await q.Events.FetchStreamAsync(user);
+        Assert.Equal(4, events.Count);
+    }
+
+    [DockerFact]
+    public async Task ConcurrentCompletedEvents_ForTheSameKeys_DoNotLoseUpdates()
+    {
+        var user = $"u-{Guid.NewGuid():N}";
+        var model = $"m-{Guid.NewGuid():N}";
+        var at = new DateTime(2031, 4, 3, 9, 0, 0, DateTimeKind.Utc);
+        var day = new DateOnly(2031, 4, 3);
+        var gate = Gate;
+
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(async _ =>
+        {
+            await using var s = fx.Store.LightweightSession();
+            await ChatEventsHandler.Handle(TestEvents.Completed(user, model, at: at), s, gate, default);
+        }));
+
+        await using var q = fx.Store.QuerySession();
+        var u = await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day));
+        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day));
+        Assert.Equal(20, u!.Messages);
+        Assert.Equal(20, m!.Completed);
+        Assert.Equal(20, m.LatencyBuckets.Sum());
+    }
+}

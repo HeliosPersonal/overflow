@@ -1,20 +1,20 @@
 using JasperFx.Events;
-using JasperFx.Events.Projections;
 using Marten;
 using Overflow.Common.CommonExtensions;
-using Overflow.Contracts;
 using Overflow.ServiceDefaults;
 using Overflow.StatsService.Extensions;
-using Overflow.StatsService.Models;
-using Overflow.StatsService.Projections;
+using Overflow.StatsService.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddEnvVariablesAndConfigureSecrets();
+builder.ConfigureKeycloakFromSettings();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.AddServiceDefaults();
+builder.AddKeyCloakAuthentication();
 builder.Services.AddCommandFlow(typeof(Program).Assembly);
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddHealthChecks()
     .AddRabbitMqHealthCheck();
@@ -23,24 +23,14 @@ await builder.UseWolverineWithRabbitMqAsync(opts => { opts.ApplicationAssembly =
 
 var connString = builder.Configuration.GetConnectionString("statDb")!;
 await connString.EnsurePostgresDatabaseExistsAsync();
+builder.Services.AddSingleton(new StatsWriteGate(connString));
 
 builder.Services.AddMarten(opts =>
 {
     opts.Connection(connString);
     opts.Events.StreamIdentity = StreamIdentity.AsString;
-    opts.Events.AddEventType<QuestionCreated>();
-    opts.Events.AddEventType<UserReputationChanged>();
 
-    opts.Schema.For<TagDailyUsage>()
-        .Index(x => x.Tag)
-        .Index(x => x.Date);
-
-    opts.Schema.For<UserReputationChanged>()
-        .Index(x => x.UserId)
-        .Index(x => x.Occurred);
-
-    opts.Projections.Add(new TrendingTagsProjection(), ProjectionLifecycle.Inline);
-    opts.Projections.Add(new TopUsersProjection(), ProjectionLifecycle.Inline);
+    opts.ConfigureChatStats();
 }).UseLightweightSessions();
 
 builder.AddFusionCacheWithRedis();
@@ -52,6 +42,8 @@ if (!app.Environment.IsProduction())
     app.MapOpenApi();
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.MapDefaultEndpoints();
 

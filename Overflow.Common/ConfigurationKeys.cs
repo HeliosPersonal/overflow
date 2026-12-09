@@ -12,6 +12,4 @@ public static class ConfigurationKeys
     public const string AppBaseUrl = "APP_BASE_URL";
 
     public const string NotificationInternalApiKey = "Notification:InternalApiKey";
-
-    public const string TypesenseApiKey = "TypesenseOptions:ApiKey";
 }

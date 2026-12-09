@@ -6,53 +6,23 @@ Shared RabbitMQ message contracts — all `record` types used for inter-service 
 
 ## Events
 
-| Contract                | Publisher                    | Subscribers                  |
-|-------------------------|------------------------------|------------------------------|
-| `QuestionCreated`       | QuestionService              | SearchService, StatsService  |
-| `QuestionUpdated`       | QuestionService              | SearchService                |
-| `QuestionDeleted`       | QuestionService              | SearchService                |
-| `AnswerCountUpdated`    | QuestionService              | SearchService                |
-| `AnswerAccepted`        | QuestionService              | SearchService                |
-| `VoteCasted`            | VoteService                  | QuestionService              |
-| `UserReputationChanged` | VoteService, QuestionService | ProfileService, StatsService |
+| Contract               | Publisher                       | Subscribers                              |
+|------------------------|---------------------------------|------------------------------------------|
+| `ChatTopicCreated`     | ChatService                     | StatsService                             |
+| `ChatTopicDeleted`     | ChatService                     | StatsService                             |
+| `ChatMessageCompleted` | ChatService                     | StatsService, ChatService (auto-title)   |
+| `ChatMessageRated`     | ChatService                     | StatsService                             |
+| `UserDeleted`          | ProfileService                  | ChatService, StatsService, ProfileService |
+| `SendNotification`     | NotificationService (`POST /notifications/send`, called by webapp flows) | NotificationService |
 
----
-
-## Helpers
-
-### `ReputationHelper`
-
-`ReputationHelper.MakeEvent()` creates a `UserReputationChanged` event with the correct reputation delta based on the
-`ReputationReason`:
-
-| Reason              | Delta |
-|---------------------|-------|
-| `QuestionUpvoted`   | +5    |
-| `QuestionDownvoted` | −2    |
-| `AnswerUpvoted`     | +5    |
-| `AnswerDownvoted`   | −2    |
-| `AnswerAccepted`    | +15   |
-
-### `ReputationReason`
-
-Enum defining all possible reputation change reasons.
-
-### `VoteTargetType`
-
-String constants for vote target types — use these instead of hardcoded `"Question"` / `"Answer"` strings:
-
-```csharp
-VoteTargetType.Question  // "Question"
-VoteTargetType.Answer    // "Answer"
-VoteTargetType.IsValid(targetType)  // validates input
-```
+Published via Wolverine and routed by `UseConventionalRouting()`.
 
 ---
 
 ## Possible Improvements
 
 - **Add contract versioning strategy** — As the platform evolves, event schemas will need breaking changes. Introducing
-  a versioning convention (e.g., `QuestionCreatedV2` or a `Version` property on contracts) with Wolverine's message
+  a versioning convention (e.g., `ChatMessageCompletedV2` or a `Version` property on contracts) with Wolverine's message
   forwarding would allow gradual migration without coordinated service deployments.
 - **Add integration test helpers** — Provide a `ContractTestFixture` that makes it easy to publish test events and
   assert handler behavior. This would let each service's test suite verify it correctly handles every contract it
@@ -71,8 +41,8 @@ Reference this project from any service that publishes or consumes events:
 **Event flow example:**
 
 ```
-vote-svc ──► VoteCasted ──► question-svc (vote count)
-         ──► UserReputationChanged ──► profile-svc, stats-svc
+chat-svc ──► ChatMessageCompleted ──► stats-svc (daily stats), chat-svc (auto-title)
+         ──► ChatTopicCreated / ChatTopicDeleted / ChatMessageRated ──► stats-svc
 ```
 
 ---

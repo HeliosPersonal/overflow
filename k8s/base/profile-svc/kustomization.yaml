@@ -5,13 +5,11 @@
 #
 # This service manages:
 # - User profile data (display name, bio, avatar)
-# - Reputation points tracking
-# - User statistics (questions asked, answers given)
 # - Badge/achievement tracking
 #
 # Dependencies:
 # - PostgreSQL for profile data persistence
-# - RabbitMQ for receiving reputation events (VoteCasted, AnswerAccepted)
+# - RabbitMQ for receiving UserDeleted events
 # - Keycloak for user identity mapping (sub claim → profile)
 # ====================================================================================
 

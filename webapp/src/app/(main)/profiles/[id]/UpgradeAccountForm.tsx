@@ -7,6 +7,7 @@ import {addToast} from '@/lib/toast';
 import {Separator} from '@heroui/react';
 import {Button} from '@/components/ui/Button';
 import {TextInput} from '@/components/ui/Field';
+import {Surface} from "@/components/ui/Surface";
 
 export default function UpgradeAccountForm() {
     const [email, setEmail] = useState('');
@@ -75,8 +76,8 @@ export default function UpgradeAccountForm() {
 
     if (verificationSent) {
         return (
-            <div className="bg-content2 border border-content3 shadow-raise-sm rounded-2xl p-5 flex flex-col gap-4 text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success-100">
+            <Surface className="p-5 flex flex-col gap-4 text-center">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success-soft">
                     <svg className="h-7 w-7 text-success" fill="none" strokeLinecap="round" strokeLinejoin="round"
                          strokeWidth="2" viewBox="0 0 24 24" stroke="currentColor">
                         <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
@@ -88,15 +89,15 @@ export default function UpgradeAccountForm() {
                     <br />
                     Click the link to verify your email, then sign in with your new credentials.
                 </p>
-                <p className="text-xs text-foreground-400">
+                <p className="text-xs text-foreground-500">
                     Redirecting to login…
                 </p>
-            </div>
+            </Surface>
         );
     }
 
     return (
-        <div className="bg-content2 border border-content3 shadow-raise-sm rounded-2xl p-5 flex flex-col gap-4">
+        <Surface className="p-5 flex flex-col gap-4">
             <h2 className="text-xl font-semibold flex items-center gap-2">
                 🎉 Complete Your Registration
             </h2>
@@ -105,14 +106,14 @@ export default function UpgradeAccountForm() {
                 You&apos;re using a guest account. Add an email and password to keep your
                 account permanently, or sign in with Google.
             </p>
-            <p className="text-xs text-warning-600 bg-warning-50 rounded-lg px-3 py-2">
+            <p className="text-xs text-warning bg-warning-soft rounded-lg px-3 py-2">
                 ⚠️ Guest accounts are automatically deleted after 30 days of inactivity.
                 Complete registration to keep your data.
             </p>
             <GoogleSignInButton/>
             <div className="flex items-center gap-3">
                 <Separator className="flex-1"/>
-                <span className="text-sm text-foreground-400">or</span>
+                <span className="text-sm text-foreground-500">or</span>
                 <Separator className="flex-1"/>
             </div>
             <div className="flex gap-3">
@@ -127,6 +128,6 @@ export default function UpgradeAccountForm() {
                 isDisabled={!email.trim() || !password} onPress={handleUpgrade}>
                 Complete Registration
             </Button>
-        </div>
+        </Surface>
     );
 }

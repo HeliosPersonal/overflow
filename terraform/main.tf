@@ -3,12 +3,12 @@
 # ====================================================================================
 # Creates Overflow's own resources inside the shared infrastructure-helios services:
 #
-#   PostgreSQL    → 10 databases (staging + production × 5 services)
+#   PostgreSQL    → 8 databases (staging + production × 4 services)
 #   RabbitMQ      → 2 vhosts (overflow-staging, overflow-production)
 #   TLS Secret    → copies cloudflare-origin cert to apps-staging / apps-production
 #   ConfigMaps    → Connection strings injected into apps-staging / apps-production
 #
-# Credentials (pg_password, rabbit_password, typesense_api_key) are supplied via
+# Credentials (pg_password, rabbit_password) are supplied via
 # TF_VAR_* env vars in CI/CD and via terraform.secret.tfvars locally.
 # ====================================================================================
 
@@ -75,7 +75,7 @@ resource "kubernetes_secret_v1" "cloudflare_origin_production" {
 
 resource "null_resource" "create_postgres_databases" {
   triggers = {
-    databases       = join(",", sort(concat(
+    databases = join(",", sort(concat(
       values(local.pg_staging_dbs),
       values(local.pg_production_dbs)
     )))
@@ -116,8 +116,8 @@ resource "null_resource" "create_postgres_databases" {
 # Injects all infrastructure connection strings into the apps-staging namespace.
 # Keys use ASP.NET Core env-var hierarchy convention (__ = : separator).
 # All keys use SCREAMING_SNAKE_CASE to match Infisical naming convention, e.g.:
-#   CONNECTION_STRINGS__QUESTION_DB  → IConfiguration["CONNECTION_STRINGS:QUESTION_DB"]
-#   (.NET config is case-insensitive, so this maps to ConnectionStrings:QuestionDb)
+#   CONNECTION_STRINGS__CHAT_DB  → IConfiguration["CONNECTION_STRINGS:CHAT_DB"]
+#   (.NET config is case-insensitive, so this maps to ConnectionStrings:ChatDb)
 #
 # Pods mount this via envFrom so all keys become environment variables at startup.
 # Infisical secrets loaded later at runtime take precedence if they set the same key.
@@ -136,22 +136,18 @@ resource "kubernetes_config_map_v1" "overflow_config_staging" {
 
   data = {
     # --- PostgreSQL connection strings (one per service database) ---
-    "CONNECTION_STRINGS__QUESTION_DB"   = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.question};Password=${var.pg_password}"
     "CONNECTION_STRINGS__PROFILE_DB"    = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.profile};Password=${var.pg_password}"
-    "CONNECTION_STRINGS__VOTE_DB"       = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.vote};Password=${var.pg_password}"
     "CONNECTION_STRINGS__STAT_DB"       = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.stats};Password=${var.pg_password}"
+    "CONNECTION_STRINGS__CHAT_DB"       = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.chat};Password=${var.pg_password}"
     "CONNECTION_STRINGS__ESTIMATION_DB" = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.estimation};Password=${var.pg_password}"
 
     # --- RabbitMQ (overflow-staging vhost) ---
     "CONNECTION_STRINGS__MESSAGING" = "amqp://admin:${var.rabbit_password}@${local.rabbitmq_host}:${local.rabbitmq_amqp_port}/${local.rabbitmq_vhost_staging}"
 
-    # --- Typesense ---
-    "TYPESENSE_OPTIONS__CONNECTION_URL"  = local.typesense_url
-    "TYPESENSE_OPTIONS__API_KEY"         = var.typesense_api_key
-    "TYPESENSE_OPTIONS__COLLECTION_NAME" = "staging_questions"
-    "KEYCLOAK_OPTIONS__URL"              = local.keycloak_internal_url
-    "KEYCLOAK_OPTIONS__REALM"            = "overflow-staging"
-    "KEYCLOAK_OPTIONS__AUDIENCE"         = "overflow-staging"
+    # --- Keycloak ---
+    "KEYCLOAK_OPTIONS__URL"      = local.keycloak_internal_url
+    "KEYCLOAK_OPTIONS__REALM"    = "overflow-staging"
+    "KEYCLOAK_OPTIONS__AUDIENCE" = "overflow-staging"
 
     # --- OpenTelemetry ---
     "EnvironmentVariables__Values__OTEL_EXPORTER_OTLP_ENDPOINT" = local.otlp_http_endpoint
@@ -181,19 +177,13 @@ resource "kubernetes_config_map_v1" "overflow_config_production" {
 
   data = {
     # --- PostgreSQL ---
-    "CONNECTION_STRINGS__QUESTION_DB"   = "${local.postgres_connection_string};Database=${local.pg_production_dbs.question};Password=${var.pg_password}"
     "CONNECTION_STRINGS__PROFILE_DB"    = "${local.postgres_connection_string};Database=${local.pg_production_dbs.profile};Password=${var.pg_password}"
-    "CONNECTION_STRINGS__VOTE_DB"       = "${local.postgres_connection_string};Database=${local.pg_production_dbs.vote};Password=${var.pg_password}"
     "CONNECTION_STRINGS__STAT_DB"       = "${local.postgres_connection_string};Database=${local.pg_production_dbs.stats};Password=${var.pg_password}"
+    "CONNECTION_STRINGS__CHAT_DB"       = "${local.postgres_connection_string};Database=${local.pg_production_dbs.chat};Password=${var.pg_password}"
     "CONNECTION_STRINGS__ESTIMATION_DB" = "${local.postgres_connection_string};Database=${local.pg_production_dbs.estimation};Password=${var.pg_password}"
 
     # --- RabbitMQ (overflow-production vhost) ---
     "CONNECTION_STRINGS__MESSAGING" = "amqp://admin:${var.rabbit_password}@${local.rabbitmq_host}:${local.rabbitmq_amqp_port}/${local.rabbitmq_vhost_production}"
-
-    # --- Typesense ---
-    "TYPESENSE_OPTIONS__CONNECTION_URL"  = local.typesense_url
-    "TYPESENSE_OPTIONS__API_KEY"         = var.typesense_api_key
-    "TYPESENSE_OPTIONS__COLLECTION_NAME" = "production_questions"
 
     # --- Keycloak ---
     "KEYCLOAK_OPTIONS__URL"      = local.keycloak_internal_url

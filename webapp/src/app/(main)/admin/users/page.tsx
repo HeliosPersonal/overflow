@@ -14,7 +14,7 @@ export default async function AdminUsersPage({searchParams}: Props) {
     });
 
     if (error) {
-        return <p className="text-sm text-foreground-400">{error.message}</p>;
+        return <p className="text-sm text-foreground-600">{error.message}</p>;
     }
 
     return <UsersTable data={data ?? {items: [], totalCount: 0, page: 1, pageSize: 5}}/>;

@@ -1,12 +1,12 @@
 'use client';
 
 import {usePathname, useRouter} from "next/navigation";
-import {Users, Tag, Shield} from "lucide-react";
+import {Users, Shield, Activity} from "lucide-react";
 import {Tabs} from '@heroui/react';
 
 const tabs = [
     {key: '/admin/users', label: 'Users', icon: Users},
-    {key: '/admin/tags', label: 'Tags', icon: Tag},
+    {key: '/admin/stats', label: 'Stats', icon: Activity},
 ];
 
 export default function AdminNav() {

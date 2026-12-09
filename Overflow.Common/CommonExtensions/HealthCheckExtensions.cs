@@ -23,17 +23,6 @@ public static class HealthCheckExtensions
         return builder;
     }
 
-    public static IHealthChecksBuilder AddTypesenseHealthCheck(
-        this IHealthChecksBuilder builder)
-    {
-        builder.AddCheck<Health.TypesenseHealthCheck>(
-            name: "typesense",
-            failureStatus: HealthStatus.Unhealthy,
-            tags: ["ready", "search", "typesense"]);
-
-        return builder;
-    }
-
     public static IHealthChecksBuilder AddDatabaseHealthCheck<TDbContext>(
         this IHealthChecksBuilder builder,
         string name = "database")

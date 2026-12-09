@@ -1,27 +1,25 @@
 ﻿# ====================================================================================
 # STAGING ENVIRONMENT RESET SCRIPT (PowerShell)
 # ====================================================================================
-# Drops and recreates all staging databases + Typesense collection so the
+# Drops and recreates all staging databases so the
 # environment starts completely fresh.
 #
 # What it does:
 #   1. Scales down all deployments in apps-staging to 0 (prevents writes during reset)
-#   2. Drops & recreates 5 PostgreSQL databases (via a temporary pod):
-#        staging_questions, staging_profiles, staging_votes, staging_stats, staging_estimations
-#   3. Drops & recreates the Typesense collection: staging_questions
-#   4. Deletes all queues and exchanges in RabbitMQ vhost: overflow-staging
+#   2. Drops & recreates 4 PostgreSQL databases (via a temporary pod):
+#        staging_profiles, staging_stats, staging_chats, staging_estimations
+#   3. Deletes all queues and exchanges in RabbitMQ vhost: overflow-staging
 #        (Wolverine auto-recreates them on next startup)
-#   5. Scales deployments back up to 1
+#   4. Scales deployments back up to 1
 #
 # Prerequisites:
 #   - kubectl configured and pointing at the correct cluster
 #   - postgres.infra-production.svc.cluster.local reachable from the cluster
-#   - typesense.infra-production.svc.cluster.local reachable from the cluster
 #   - rabbitmq.infra-production.svc.cluster.local:15672 (management API) reachable
-#   - PGPASSWORD, TYPESENSE_API_KEY, RABBITMQ_USER, RABBITMQ_PASSWORD available
+#   - PGPASSWORD, RABBITMQ_USER, RABBITMQ_PASSWORD available
 #
 # Usage:
-#   $env:PGPASSWORD="<pw>"; $env:TYPESENSE_API_KEY="<key>"; $env:RABBITMQ_USER="<user>"; $env:RABBITMQ_PASSWORD="<pw>"; .\reset-staging.ps1
+#   $env:PGPASSWORD="<pw>"; $env:RABBITMQ_USER="<user>"; $env:RABBITMQ_PASSWORD="<pw>"; .\reset-staging.ps1
 #   .\reset-staging.ps1 -DryRun
 # ====================================================================================
 
@@ -35,29 +33,22 @@ $NAMESPACE            = "apps-staging"
 $PG_HOST              = "postgres.infra-production.svc.cluster.local"
 $PG_PORT              = "5432"
 $PG_USER              = "postgres"
-$TYPESENSE_HOST       = "typesense.infra-production.svc.cluster.local"
-$TYPESENSE_PORT       = "8108"
-$TYPESENSE_COLLECTION = "staging_questions"
 $RABBITMQ_HOST        = "rabbitmq.infra-production.svc.cluster.local"
 $RABBITMQ_MGMT_PORT   = "15672"
 $RABBITMQ_VHOST       = "overflow-staging"
 
 $PG_DATABASES = @(
-    "staging_questions"
     "staging_profiles"
-    "staging_votes"
     "staging_stats"
+    "staging_chats"
     "staging_estimations"
 )
 
 $DEPLOYMENTS = @(
-    "question-svc"
-    "search-svc"
     "profile-svc"
     "stats-svc"
-    "vote-svc"
+    "chat-svc"
     "estimation-svc"
-    "data-seeder-svc"
     "overflow-webapp"
     "notification-svc"
 )
@@ -99,13 +90,11 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Require-Env "PGPASSWORD"
-Require-Env "TYPESENSE_API_KEY"
 Require-Env "RABBITMQ_USER"
 Require-Env "RABBITMQ_PASSWORD"
 
 Write-Host "  ✅ Namespace $NAMESPACE exists"
 Write-Host "  ✅ PGPASSWORD is set"
-Write-Host "  ✅ TYPESENSE_API_KEY is set"
 Write-Host "  ✅ RABBITMQ_USER is set"
 Write-Host "  ✅ RABBITMQ_PASSWORD is set"
 
@@ -178,48 +167,7 @@ if ($DryRun) {
 }
 
 # ============================================================================
-# 3. Drop Typesense collection
-# ============================================================================
-Write-Host ""
-Write-Host "🔍 Resetting Typesense collection '$TYPESENSE_COLLECTION'..."
-
-$TYPESENSE_URL = "http://${TYPESENSE_HOST}:${TYPESENSE_PORT}"
-
-if ($DryRun) {
-    Write-Host "  [dry-run] DELETE $TYPESENSE_URL/collections/$TYPESENSE_COLLECTION"
-    Write-Host "  [dry-run] (collection will be recreated by search-svc on next startup)"
-} else {
-    $POD_NAME = "staging-reset-ts-$PID"
-    Write-Host "  ▶ Launching temporary pod $POD_NAME..."
-
-    kubectl run $POD_NAME `
-        --namespace=infra-production `
-        --image=curlimages/curl:8.11.1 `
-        --restart=Never `
-        --command -- sleep 300 2>&1 | Out-Null
-
-    kubectl wait --for=condition=Ready "pod/$POD_NAME" `
-        --namespace=infra-production --timeout=60s
-
-    Write-Host "  ▶ Dropping collection $TYPESENSE_COLLECTION..."
-    $result = kubectl exec $POD_NAME --namespace=infra-production -- `
-        curl -s -o /dev/null -w "%{http_code}" -X DELETE `
-        "$TYPESENSE_URL/collections/$TYPESENSE_COLLECTION" `
-        -H "X-TYPESENSE-API-KEY: $env:TYPESENSE_API_KEY" 2>&1
-    if ($result -eq "200") {
-        Write-Host "  ✅ collection dropped"
-    } else {
-        Write-Host "  ⚠️  collection not found or already deleted (HTTP $result) — continuing"
-    }
-
-    Write-Host "  ▶ Cleaning up temporary pod..."
-    kubectl delete pod $POD_NAME --namespace=infra-production --ignore-not-found 2>&1 | Out-Null
-
-    Write-Host "  ℹ️  The collection will be auto-recreated by search-svc on next startup"
-}
-
-# ============================================================================
-# 4. Purge RabbitMQ queues and exchanges
+# 3. Purge RabbitMQ queues and exchanges
 # ============================================================================
 Write-Host ""
 Write-Host "🐇 Purging RabbitMQ vhost '$RABBITMQ_VHOST'..."
@@ -304,7 +252,7 @@ print('Done')
 }
 
 # ============================================================================
-# 5. Scale deployments back up
+# 4. Scale deployments back up
 # ============================================================================
 Write-Host ""
 Write-Host "⬆️  Scaling deployments back up..."
@@ -328,7 +276,6 @@ Write-Host "✨ Staging reset complete!"
 Write-Host ""
 Write-Host "   Namespace : $NAMESPACE"
 Write-Host "   Postgres  : $($PG_DATABASES -join ' ')"
-Write-Host "   Typesense : $TYPESENSE_COLLECTION"
 Write-Host "   RabbitMQ  : vhost '$RABBITMQ_VHOST' (queues + exchanges purged)"
 Write-Host ""
 Write-Host "   Services are starting up. Monitor with:"

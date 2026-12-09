@@ -58,6 +58,25 @@ jobs:
       - name: 🧪 Run tests
         run: dotnet test Overflow.slnx --no-build --configuration Release --verbosity normal
 
+      - name: ⚙️ Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: webapp/package-lock.json
+
+      - name: 📦 Install webapp dependencies
+        working-directory: ./webapp
+        run: npm ci
+
+      - name: 🧪 Webapp unit tests
+        working-directory: ./webapp
+        run: npm test
+
+      - name: 🎨 Design-system lint
+        working-directory: ./webapp
+        run: npm run lint:design
+
   # ============================================================================
   # BUILD DOCKER IMAGES (runs in parallel for each service)
   # ============================================================================
@@ -68,14 +87,6 @@ jobs:
     strategy:
       matrix:
         include:
-          - service: QuestionService
-            dockerfile: Overflow.QuestionService/Dockerfile
-            image: overflow-question
-            context: .
-          - service: SearchService
-            dockerfile: Overflow.SearchService/Dockerfile
-            image: overflow-search
-            context: .
           - service: ProfileService
             dockerfile: Overflow.ProfileService/Dockerfile
             image: overflow-profile
@@ -84,9 +95,9 @@ jobs:
             dockerfile: Overflow.StatsService/Dockerfile
             image: overflow-stats
             context: .
-          - service: VoteService
-            dockerfile: Overflow.VoteService/Dockerfile
-            image: overflow-vote
+          - service: ChatService
+            dockerfile: Overflow.ChatService/Dockerfile
+            image: overflow-chat
             context: .
           - service: EstimationService
             dockerfile: Overflow.EstimationService/Dockerfile
@@ -95,10 +106,6 @@ jobs:
           - service: NotificationService
             dockerfile: Overflow.NotificationService/Dockerfile
             image: overflow-notification
-            context: .
-          - service: DataSeederService
-            dockerfile: Overflow.DataSeederService/Dockerfile
-            image: overflow-data-seeder
             context: .
           - service: WebApp
             dockerfile: webapp/Dockerfile
@@ -219,7 +226,6 @@ jobs:
       # Terraform variables (passed as TF_VAR_* to avoid a tfvars file in CI)
       TF_VAR_pg_password:        ${{ secrets.PG_PASSWORD }}
       TF_VAR_rabbit_password:    ${{ secrets.RABBIT_PASSWORD }}
-      TF_VAR_typesense_api_key:  ${{ secrets.TYPESENSE_API_KEY }}
 
     steps:
       - name: 📥 Checkout
@@ -340,11 +346,9 @@ jobs:
 
       - name: ⏳ Wait for rollout
         run: |
-          kubectl rollout status deployment/question-svc -n ${{ env.NAMESPACE }} --timeout=10m
-          kubectl rollout status deployment/search-svc -n ${{ env.NAMESPACE }} --timeout=10m
           kubectl rollout status deployment/profile-svc -n ${{ env.NAMESPACE }} --timeout=10m
           kubectl rollout status deployment/stats-svc -n ${{ env.NAMESPACE }} --timeout=10m
-          kubectl rollout status deployment/vote-svc -n ${{ env.NAMESPACE }} --timeout=10m
+          kubectl rollout status deployment/chat-svc -n ${{ env.NAMESPACE }} --timeout=10m
           kubectl rollout status deployment/estimation-svc -n ${{ env.NAMESPACE }} --timeout=10m
           kubectl rollout status deployment/notification-svc -n ${{ env.NAMESPACE }} --timeout=10m
           kubectl rollout status deployment/overflow-webapp -n ${{ env.NAMESPACE }} --timeout=10m
@@ -353,16 +357,12 @@ jobs:
         run: |
           echo "=== Pods ==="
           kubectl get pods -n ${{ env.NAMESPACE }}
-          echo "=== Logs from question-svc ==="
-          kubectl logs -n ${{ env.NAMESPACE }} -l app=question-svc --tail=30 --prefix=true || true
-          echo "=== Logs from search-svc ==="
-          kubectl logs -n ${{ env.NAMESPACE }} -l app=search-svc --tail=30 --prefix=true || true
           echo "=== Logs from profile-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=profile-svc --tail=30 --prefix=true || true
           echo "=== Logs from stats-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=stats-svc --tail=30 --prefix=true || true
-          echo "=== Logs from vote-svc ==="
-          kubectl logs -n ${{ env.NAMESPACE }} -l app=vote-svc --tail=30 --prefix=true || true
+          echo "=== Logs from chat-svc ==="
+          kubectl logs -n ${{ env.NAMESPACE }} -l app=chat-svc --tail=30 --prefix=true || true
           echo "=== Logs from estimation-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=estimation-svc --tail=30 --prefix=true || true
           echo "=== Logs from notification-svc ==="
@@ -452,11 +452,9 @@ jobs:
 
       - name: ⏳ Wait for rollout
         run: |
-          kubectl rollout status deployment/question-svc -n ${{ env.NAMESPACE }} --timeout=8m
-          kubectl rollout status deployment/search-svc -n ${{ env.NAMESPACE }} --timeout=8m
           kubectl rollout status deployment/profile-svc -n ${{ env.NAMESPACE }} --timeout=8m
           kubectl rollout status deployment/stats-svc -n ${{ env.NAMESPACE }} --timeout=8m
-          kubectl rollout status deployment/vote-svc -n ${{ env.NAMESPACE }} --timeout=8m
+          kubectl rollout status deployment/chat-svc -n ${{ env.NAMESPACE }} --timeout=8m
           kubectl rollout status deployment/estimation-svc -n ${{ env.NAMESPACE }} --timeout=8m
           kubectl rollout status deployment/notification-svc -n ${{ env.NAMESPACE }} --timeout=8m
           kubectl rollout status deployment/overflow-webapp -n ${{ env.NAMESPACE }} --timeout=8m
@@ -465,16 +463,12 @@ jobs:
         run: |
           echo "=== Pods ==="
           kubectl get pods -n ${{ env.NAMESPACE }}
-          echo "=== Logs from question-svc ==="
-          kubectl logs -n ${{ env.NAMESPACE }} -l app=question-svc --tail=30 --prefix=true || true
-          echo "=== Logs from search-svc ==="
-          kubectl logs -n ${{ env.NAMESPACE }} -l app=search-svc --tail=30 --prefix=true || true
           echo "=== Logs from profile-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=profile-svc --tail=30 --prefix=true || true
           echo "=== Logs from stats-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=stats-svc --tail=30 --prefix=true || true
-          echo "=== Logs from vote-svc ==="
-          kubectl logs -n ${{ env.NAMESPACE }} -l app=vote-svc --tail=30 --prefix=true || true
+          echo "=== Logs from chat-svc ==="
+          kubectl logs -n ${{ env.NAMESPACE }} -l app=chat-svc --tail=30 --prefix=true || true
           echo "=== Logs from estimation-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=estimation-svc --tail=30 --prefix=true || true
           echo "=== Logs from notification-svc ==="
@@ -484,15 +478,11 @@ jobs:
         run: |
           sleep 10
           kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
-            curl -f -m 5 http://question-svc:8080/health || echo "⚠️ Health check failed"
-          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
-            curl -f -m 5 http://search-svc:8080/health || echo "⚠️ Health check failed"
-          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://profile-svc:8080/health || echo "⚠️ Health check failed"
           kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://stats-svc:8080/health || echo "⚠️ Health check failed"
           kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
-            curl -f -m 5 http://vote-svc:8080/health || echo "⚠️ Health check failed"
+            curl -f -m 5 http://chat-svc:8080/health || echo "⚠️ Health check failed"
           kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://estimation-svc:8080/health || echo "⚠️ Health check failed"
           kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \

@@ -1,6 +1,6 @@
 # StatsService
 
-Aggregate platform statistics — trending tags and top users, built from event-sourced projections.
+Chat usage statistics, built from event-sourced inline projections (Marten).
 
 ---
 
@@ -11,44 +11,38 @@ Aggregate platform statistics — trending tags and top users, built from event-
 | **Type**      | .NET 11 ASP.NET Core (Minimal API)                   |
 | **Database**  | PostgreSQL via Marten (document store + event store) |
 | **Messaging** | Wolverine — subscribes to events via RabbitMQ        |
-| **Auth**      | None (public read-only endpoints)                    |
+| **Auth**      | Keycloak JWT. `/stats/chat/public` anonymous (cached 5 min), `/stats/me` any signed-in user, `/stats/admin/*` role `admin` |
 | **Port**      | 8080                                                 |
 
 ---
 
 ## Endpoints
 
-Defined in `StatsController` using `[ApiController]` + CommandFlow CQRS.
+Defined in `Controllers/ChatStatsController.cs` (route prefix `/stats`).
 
-| Method | Route                  | Description                                       |
-|--------|------------------------|---------------------------------------------------|
-| `GET`  | `/stats/trending-tags` | Top 5 tags by usage over the last 7 days          |
-| `GET`  | `/stats/top-users`     | Top users by reputation gain over the last 7 days |
+| Method | Route | Auth |
+|---|---|---|
+| `GET` | `/stats/chat/public?days=7` | anonymous, FusionCache 5 min |
+| `GET` | `/stats/me?days=365` | signed-in (own data only) |
+| `GET` | `/stats/admin/overview?days=30` | role `admin` |
+| `GET` | `/stats/admin/models?days=30` | role `admin` |
 
 ---
 
 ## Events Consumed
 
-| Event                   | Handler / Projection              | Action                                  |
-|-------------------------|-----------------------------------|-----------------------------------------|
-| `QuestionCreated`       | `TrendingTagsProjection` (inline) | Increments daily tag usage counters     |
-| `UserReputationChanged` | `TopUsersProjection` (inline)     | Tracks daily reputation deltas per user |
+| Event | Handler | Action |
+|---|---|---|
+| `ChatTopicCreated`, `ChatTopicDeleted`, `ChatMessageCompleted`, `ChatMessageRated` | `ChatEventsHandler` | Appended to the stream keyed by user id; `ChatStatsProjection` (inline) updates the aggregates |
+| `UserDeleted` | `UserDeletedHandler` | Deletes the user's `UserDailyChatStats` and `DailyActiveUser` documents and archives the stream |
 
 ---
 
-## Marten Projections
+## Chat statistics
 
-Both projections are **inline** — updated synchronously within the same transaction as the appended event.
+`ChatStatsProjection` (inline) maintains `UserDailyChatStats`, `ModelDailyStats` (latency/TTFT histograms, ratings with −previous/+current), `DailyActiveUser`, `GlobalDailyStats`. Mutation logic is pure (`ChatStatsApplier`); percentiles are estimated from fixed histogram buckets (`LatencyHistogram`).
 
-### TrendingTagsProjection
-
-Maintains `TagDailyUsage` documents: one per `(tag, date)` pair. When a `QuestionCreated` event arrives, each tag in the
-question gets its daily counter incremented.
-
-### TopUsersProjection
-
-Maintains `UserDailyReputation` documents: one per `(userId, date)` pair. Tracks the net reputation change per user per
-day.
+Intake is serialised by `StatsWriteGate` (Postgres advisory lock) so concurrent handlers never lose updates. On `UserDeleted`, the user's `UserDailyChatStats` + `DailyActiveUser` documents are deleted and the stream archived; model/global aggregates are kept.
 
 ---
 
@@ -56,15 +50,17 @@ day.
 
 ```
 Overflow.StatsService/
-├── Program.cs                  # Endpoints, DI, Marten + Wolverine setup
-├── Models/
-│   ├── TagDailyUsage.cs        # Tag usage per day
-│   └── UserDailyReputation.cs  # User reputation delta per day
+├── Program.cs                        # Endpoints, DI, Marten + Wolverine setup
+├── Controllers/
+│   └── ChatStatsController.cs        # /stats/chat/public, /stats/me, /stats/admin/*
+├── Features/Chat/                    # ChatStatsApplier (pure), ChatStatsAggregator, LatencyHistogram, queries, DTOs
 ├── Projections/
-│   ├── TrendingTagsProjection.cs  # Inline projection for tag trends
-│   └── TopUsersProjection.cs      # Inline projection for top users
-├── MessageHandlers/            # Wolverine handlers
-├── Extensions/                 # Health check extensions
+│   └── ChatStatsProjection.cs        # Inline projection
+├── Models/                           # UserDailyChatStats, ModelDailyStats, DailyActiveUser, GlobalDailyStats
+├── Infrastructure/
+│   └── StatsWriteGate.cs             # Postgres advisory lock for intake
+├── MessageHandlers/                  # ChatEventsHandler, UserDeletedHandler
+├── Extensions/                       # Marten and PostgreSQL setup
 ├── appsettings.json
 ├── appsettings.Staging.json
 ├── appsettings.Production.json
@@ -79,20 +75,6 @@ Overflow.StatsService/
 |-------------------------------|-----------------------|---------------------------------------|
 | `ConnectionStrings:statDb`    | ConfigMap / Infisical | PostgreSQL connection string (Marten) |
 | `ConnectionStrings:messaging` | ConfigMap / Infisical | RabbitMQ AMQP URL                     |
-
----
-
-## Possible Improvements
-
-- **Add configurable time window for stats queries** — Currently the trending tags and top users endpoints are hardcoded
-  to a 7-day window. Adding a `days` query parameter (capped at e.g. 30) would give the frontend flexibility to show "
-  trending this week" vs. "trending this month" without backend changes.
-- **Add response caching for stats endpoints** — Stats queries aggregate across all `TagDailyUsage` /
-  `UserDailyReputation` documents on every request. Adding an in-memory cache with a 5-minute TTL would drastically
-  reduce Marten query load while keeping data reasonably fresh for a dashboard-style view.
-- **Subscribe to `QuestionDeleted` to adjust tag usage counts** — When a question is deleted, the trending tags
-  projection still reflects its tags. Adding a `QuestionDeletedHandler` that decrements the daily tag counters would
-  keep trending data accurate after content removal.
 
 ---
 

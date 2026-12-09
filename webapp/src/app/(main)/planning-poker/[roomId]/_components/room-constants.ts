@@ -4,10 +4,10 @@ import {useEffect, useState} from "react";
 
 // ── CSS utility classes ──────────────────────────────────────────────────────
 
-export const FULL_PAGE_CENTER = "min-h-full bg-content1 flex items-center justify-center";
+export const FULL_PAGE_CENTER = "min-h-full flex items-center justify-center";
 export const ICON_SM = "h-3.5 w-3.5";
 export const ICON_MD = "h-5 w-5";
-export const SECTION_LABEL = "text-xs font-semibold uppercase tracking-wide text-foreground-400";
+export const SECTION_LABEL = "text-xs font-semibold uppercase tracking-wide text-foreground-500";
 
 // ── Behaviour ────────────────────────────────────────────────────────────────
 

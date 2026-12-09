@@ -20,12 +20,9 @@ Staging routes are on `staging.devoverflow.org`. Production uses the same paths 
 
 | Path | Rewrite | Backend |
 |---|---|---|
-| `/api/questions/*` | `/questions/*` | question-svc:8080 |
-| `/api/tags/*` | `/tags/*` | question-svc:8080 |
-| `/api/search/*` | `/search/*` | search-svc:8080 |
+| `/api/chats/*` | `/chats/*` | chat-svc:8080 (SSE, buffering off) |
 | `/api/profiles/*` | `/profiles/*` | profile-svc:8080 |
 | `/api/stats/*` | `/stats/*` | stats-svc:8080 |
-| `/api/votes/*` | `/votes/*` | vote-svc:8080 |
 | `/api/estimation/rooms/{id}/ws` | `/estimation/rooms/{id}/ws` | estimation-svc:8080 (WebSocket) |
 | `/api/notifications/*` | `/notifications/*` | notification-svc:8080 |
 | `/api/auth` | none | overflow-webapp:3000 |
@@ -35,7 +32,7 @@ Only the WebSocket path of estimation-svc is exposed. Other `/api/estimation/*` 
 
 ## Service Communication
 
-**Webapp to backend (synchronous).** The Next.js server calls services by cluster DNS, for example `question-svc.apps-staging.svc.cluster.local:8080`, with `Authorization: Bearer <token>`. The webapp calls notification-svc with an `X-Api-Key` header for server-to-server sends.
+**Webapp to backend (synchronous).** The Next.js server calls services by cluster DNS, for example `chat-svc.apps-staging.svc.cluster.local:8080`, with `Authorization: Bearer <token>`. The webapp calls notification-svc with an `X-Api-Key` header for server-to-server sends.
 
 **Service to service (asynchronous).** Services publish and consume domain events over RabbitMQ through Wolverine. Each environment has its own vhost. The event list is in the [README](../README.md#event-flow).
 
@@ -45,13 +42,12 @@ Only the WebSocket path of estimation-svc is exposed. Other `/api/estimation/*` 
 
 ## Shared Dependencies
 
-Both environments use the same shared instances in `infra-production`, isolated by database, vhost, realm, and collection prefix.
+Both environments use the same shared instances in `infra-production`, isolated by database, vhost, and realm.
 
 | Dependency | Address | Staging | Production |
 |---|---|---|---|
-| PostgreSQL | `postgres.infra-production.svc.cluster.local:5432` | `staging_questions`, `staging_profiles`, `staging_votes`, `staging_stats`, `staging_estimations` | `production_*` (same names) |
+| PostgreSQL | `postgres.infra-production.svc.cluster.local:5432` | `staging_profiles`, `staging_stats`, `staging_estimations`, `staging_chats` | `production_*` (same names) |
 | RabbitMQ | `rabbitmq.infra-production.svc.cluster.local:5672` | vhost `overflow-staging` | vhost `overflow-production` |
-| Typesense | `typesense.infra-production.svc.cluster.local:8108` | `staging_overflow_*` collections | `production_overflow_*` collections |
 | Keycloak | `keycloak.infra-production.svc.cluster.local:8080` | realm `overflow-staging` | realm `overflow` |
 | Ollama | `ollama.infra-production.svc.cluster.local:11434` | shared | shared |
 
@@ -61,9 +57,8 @@ Terraform writes these into the `overflow-infra-config` ConfigMap in each app na
 
 | Key | Purpose |
 |---|---|
-| `CONNECTION_STRINGS__QUESTION_DB`, `…PROFILE_DB`, `…VOTE_DB`, `…STAT_DB`, `…ESTIMATION_DB` | Per-service PostgreSQL databases |
+| `CONNECTION_STRINGS__PROFILE_DB`, `…STAT_DB`, `…CHAT_DB`, `…ESTIMATION_DB` | Per-service PostgreSQL databases |
 | `CONNECTION_STRINGS__MESSAGING` | RabbitMQ with the environment vhost |
-| `TYPESENSE_OPTIONS__CONNECTION_URL` | Typesense endpoint |
 | `KEYCLOAK_OPTIONS__URL`, `KEYCLOAK_OPTIONS__REALM` | Keycloak endpoint and realm |
 | `EnvironmentVariables__Values__OTEL_EXPORTER_OTLP_ENDPOINT` | Grafana Alloy HTTP endpoint |
 

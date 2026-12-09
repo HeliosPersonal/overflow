@@ -1,0 +1,216 @@
+using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging.Testing;
+using Overflow.ChatService.Data;
+using Overflow.ChatService.Features.Messages.Generation;
+using Overflow.ChatService.Models;
+using Overflow.ChatService.Options;
+using Overflow.ChatService.Tests.Infrastructure;
+using Overflow.Contracts;
+
+namespace Overflow.ChatService.Tests.Integration;
+
+[Collection(PostgresCollection.Name)]
+public class GenerationRunnerTests(PostgresFixture pg)
+{
+    private async Task<(Topic Topic, Message UserMsg)> Seed()
+    {
+        var now = DateTime.UtcNow;
+        var topic = new Topic { UserId = $"u-{Guid.NewGuid():N}", DefaultModelId = FakeModelRegistry.ModelA, CreatedAt = now, UpdatedAt = now };
+        var userMsg = new Message { Role = MessageRole.User, Content = "hi", CreatedAt = now };
+        topic.Messages.Add(userMsg);
+        await using var db = pg.CreateDbContext();
+        db.Topics.Add(topic);
+        await db.SaveChangesAsync();
+        return (topic, userMsg);
+    }
+
+    private static GenerationRequest Request(Topic topic, Message userMsg) => new(
+        topic.Id, topic.UserId, FakeModelRegistry.ModelA, userMsg.Id,
+        IsRegenerate: false, IsFirstExchange: true,
+        Context: [new ChatMessage(ChatRole.User, userMsg.Content)]);
+
+    private static GenerationRunner Runner(ChatDbContext db, FakeChatClient client, FakePublisher publisher,
+        int ttftSeconds = 60) => new(
+        db, new FakeModelRegistry(client), publisher,
+        Microsoft.Extensions.Options.Options.Create(new ChatServiceOptions { TtftTimeoutSeconds = ttftSeconds, TotalTimeoutSeconds = 300 }),
+        TimeProvider.System, new FakeLogger<GenerationRunner>());
+
+    private static async IAsyncEnumerable<ChatResponseUpdate> Then(
+        IAsyncEnumerable<ChatResponseUpdate> first, Func<CancellationToken, Task> after,
+        [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await foreach (var u in first.WithCancellation(ct))
+        {
+            yield return u;
+        }
+
+        await after(ct);
+    }
+
+    private static async Task<List<ChatStreamEvent>> Run(GenerationRunner runner, GenerationRequest request,
+        FakeGenerationLock? gate = null, CancellationTokenSource? cancelOnFirstDelta = null)
+    {
+        var lease = (await (gate ?? new FakeGenerationLock()).TryAcquireAsync("x", default))!;
+        var events = new List<ChatStreamEvent>();
+        await foreach (var e in runner.RunAsync(request, lease, cancelOnFirstDelta?.Token ?? default))
+        {
+            events.Add(e);
+            if (e.Event == "delta" && cancelOnFirstDelta is not null)
+            {
+                await cancelOnFirstDelta.CancelAsync();
+            }
+        }
+        return events;
+    }
+
+    [DockerFact]
+    public async Task Completed_StreamsDeltas_PersistsReply_AndPublishesEvent()
+    {
+        var (topic, userMsg) = await Seed();
+        var client = new FakeChatClient
+        {
+            Stream = ct => FakeChatClient.Updates(ct, "Hel", "lo").Append(FakeChatClient.Usage(10, 2)),
+        };
+        var publisher = new FakePublisher();
+        var gate = new FakeGenerationLock();
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, publisher), Request(topic, userMsg), gate);
+        }
+
+        Assert.Equal(["start", "delta", "delta", "done"], events.Select(e => e.Event));
+        Assert.Equal(1, gate.Released);
+
+        await using var read = pg.CreateDbContext();
+        var reply = await read.Messages.SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.Assistant);
+        Assert.Equal("Hello", reply.Content);
+        Assert.Equal(ChatMessageStatus.Completed, reply.Status);
+        Assert.Equal(10, reply.PromptTokens);
+        Assert.Equal(2, reply.CompletionTokens);
+        Assert.False(reply.TokensEstimated);
+        Assert.Equal(userMsg.Id, reply.ParentMessageId);
+
+        var evt = Assert.IsType<ChatMessageCompleted>(Assert.Single(publisher.Published));
+        Assert.Equal(ChatMessageStatus.Completed, evt.Status);
+        Assert.True(evt.IsFirstExchange);
+    }
+
+    [DockerFact]
+    public async Task ClientAbort_PersistsPartialAsStopped_AndEmitsNothingAfter()
+    {
+        var (topic, userMsg) = await Seed();
+        var client = new FakeChatClient
+        {
+            Stream = ct => Then(FakeChatClient.Updates(ct, "Par"), c => Task.Delay(Timeout.Infinite, c), ct),
+        };
+        var publisher = new FakePublisher();
+        using var cts = new CancellationTokenSource();
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, publisher), Request(topic, userMsg), cancelOnFirstDelta: cts);
+        }
+
+        Assert.Equal(["start", "delta"], events.Select(e => e.Event));
+        await using var read = pg.CreateDbContext();
+        var reply = await read.Messages.SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.Assistant);
+        Assert.Equal(("Par", ChatMessageStatus.Stopped), (reply.Content, reply.Status));
+        Assert.Equal(ChatMessageStatus.Stopped, Assert.IsType<ChatMessageCompleted>(Assert.Single(publisher.Published)).Status);
+    }
+
+    [DockerFact]
+    public async Task ProviderError_PersistsPartialAsFailed_AndEmitsError()
+    {
+        var (topic, userMsg) = await Seed();
+        var client = new FakeChatClient
+        {
+            Stream = ct => Then(FakeChatClient.Updates(ct, "Pa"), _ => throw new HttpRequestException("boom"), ct),
+        };
+        var publisher = new FakePublisher();
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, publisher), Request(topic, userMsg));
+        }
+
+        Assert.Equal(["start", "delta", "error"], events.Select(e => e.Event));
+        Assert.Equal("provider_error", ((ErrorData)events[^1].Data).Code);
+        await using var read = pg.CreateDbContext();
+        var reply = await read.Messages.SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.Assistant);
+        Assert.Equal(("Pa", ChatMessageStatus.Failed), (reply.Content, reply.Status));
+    }
+
+    [DockerFact]
+    public async Task NoFirstToken_WithinTtft_FailsWithTimeout_AndStoresNoReply()
+    {
+        var (topic, userMsg) = await Seed();
+        var client = new FakeChatClient
+        {
+            Stream = ct => Then(FakeChatClient.Updates(ct), c => Task.Delay(Timeout.Infinite, c), ct),
+        };
+        var publisher = new FakePublisher();
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, publisher, ttftSeconds: 1), Request(topic, userMsg));
+        }
+
+        Assert.Equal(["start", "error"], events.Select(e => e.Event));
+        Assert.Equal("timeout", ((ErrorData)events[^1].Data).Code);
+        await using var read = pg.CreateDbContext();
+        Assert.False(await read.Messages.AnyAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.Assistant));
+        Assert.Equal(ChatMessageStatus.Failed, Assert.IsType<ChatMessageCompleted>(Assert.Single(publisher.Published)).Status);
+    }
+
+    [DockerFact]
+    public async Task MissingUsage_IsEstimated()
+    {
+        var (topic, userMsg) = await Seed();
+        var client = new FakeChatClient { Stream = ct => FakeChatClient.Updates(ct, "abcdefgh") };
+        var publisher = new FakePublisher();
+
+        await using (var db = pg.CreateDbContext())
+        {
+            await Run(Runner(db, client, publisher), Request(topic, userMsg));
+        }
+
+        var evt = Assert.IsType<ChatMessageCompleted>(Assert.Single(publisher.Published));
+        Assert.True(evt.TokensEstimated);
+        Assert.Equal(2, evt.CompletionTokens);
+    }
+
+    [DockerFact]
+    public async Task ConsumerStopsEnumerating_PersistsPartialAsStopped_AndReleasesLock()
+    {
+        // Real client disconnects dispose the iterator at a yield (failed SSE write) rather than cancelling the stream.
+        var (topic, userMsg) = await Seed();
+        var client = new FakeChatClient { Stream = ct => FakeChatClient.Updates(ct, "Par", "tial") };
+        var publisher = new FakePublisher();
+        var gate = new FakeGenerationLock();
+        var lease = (await gate.TryAcquireAsync("x", default))!;
+
+        await using (var db = pg.CreateDbContext())
+        {
+            await foreach (var e in Runner(db, client, publisher).RunAsync(Request(topic, userMsg), lease))
+            {
+                if (e.Event == "delta")
+                {
+                    break;
+                }
+            }
+        }
+
+        Assert.Equal(1, gate.Released);
+        await using var read = pg.CreateDbContext();
+        var reply = await read.Messages.SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.Assistant);
+        Assert.Equal(("Par", ChatMessageStatus.Stopped), (reply.Content, reply.Status));
+        Assert.Equal(ChatMessageStatus.Stopped, Assert.IsType<ChatMessageCompleted>(Assert.Single(publisher.Published)).Status);
+    }
+}

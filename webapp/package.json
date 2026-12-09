@@ -12,7 +12,9 @@
     "start": "next start",
     "start:staging": "dotenv -e .env.staging -e .env.staging.local -- next start",
     "start:production": "dotenv -e .env.production -e .env.production.local -- next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "lint:design": "node scripts/lint-design.mjs"
   },
   "dependencies": {
     "@dicebear/core": "^11.2.0",
@@ -33,10 +35,6 @@
     "@opentelemetry/sdk-node": "^0.302.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "@tailwindcss/typography": "^0.5.20",
-    "@tiptap/extension-image": "^3.35.2",
-    "@tiptap/pm": "^3.35.2",
-    "@tiptap/react": "^3.35.2",
-    "@tiptap/starter-kit": "^3.35.2",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
@@ -50,6 +48,10 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "^7.93.0",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1",
+    "recharts": "^3.11.3",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
@@ -64,7 +66,8 @@
     "eslint": "^10.16.0",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "npm:@typescript/typescript6@^6.0.2"
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "postcss-selector-parser": "^6.1.5",

@@ -155,7 +155,7 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
 
                                 return (
                                     <div key={def.key}>
-                                        <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground-400 mb-2">
+                                        <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground-500 mb-2">
                                             {def.label}
                                         </h3>
                                         <div className="flex flex-wrap gap-2">
@@ -166,7 +166,7 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
                                                             key={v}
                                                             type="button"
                                                             onClick={() => setFeature(def.key, v)}
-                                                            className={`h-9 w-9 rounded-full ring-2 transition-all ${
+                                                            className={`h-9 w-9 rounded-full ring-2 transition-[box-shadow,scale] ${
                                                                 selected === v
                                                                     ? 'ring-primary scale-110'
                                                                     : 'ring-transparent hover:ring-foreground-300'
@@ -177,9 +177,9 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
                                                     <button
                                                         type="button"
                                                         onClick={() => setFeature(def.key, undefined)}
-                                                        className={`h-9 w-9 rounded-full ring-2 transition-all flex items-center justify-center text-xs
+                                                        className={`h-9 w-9 rounded-full ring-2 transition-[box-shadow,scale] flex items-center justify-center text-xs
                                                             ${selected === undefined ? 'ring-primary scale-110' : 'ring-transparent hover:ring-foreground-300'}
-                                                            bg-content3 text-foreground-400`}
+                                                            bg-content3 text-foreground-600`}
                                                     >
                                                         ✕
                                                     </button>
@@ -191,7 +191,7 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
                                                             key={v}
                                                             type="button"
                                                             onClick={() => setFeature(def.key, v)}
-                                                            className={`rounded-xl overflow-hidden ring-2 transition-all ${
+                                                            className={`rounded-xl overflow-hidden ring-2 transition-[box-shadow,scale] ${
                                                                 selected === v
                                                                     ? 'ring-primary scale-110'
                                                                     : 'ring-transparent hover:ring-foreground-300'
@@ -207,9 +207,9 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
                                                     <button
                                                         type="button"
                                                         onClick={() => setFeature(def.key, undefined)}
-                                                        className={`h-12 w-12 rounded-xl ring-2 transition-all flex items-center justify-center text-xs
+                                                        className={`h-12 w-12 rounded-xl ring-2 transition-[box-shadow,scale] flex items-center justify-center text-xs
                                                             ${selected === undefined ? 'ring-primary scale-110' : 'ring-transparent hover:ring-foreground-300'}
-                                                            bg-content3 text-foreground-400`}
+                                                            bg-content3 text-foreground-600`}
                                                     >
                                                         ✕
                                                     </button>
@@ -222,14 +222,14 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
 
                             {/* ── Background colour ── */}
                             <div>
-                                <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground-400 mb-2">Background</h3>
+                                <h3 className="text-xs font-semibold uppercase tracking-wide text-foreground-500 mb-2">Background</h3>
                                 <div className="flex flex-wrap gap-2">
                                     {BG_COLORS.map(c => (
                                         <button
                                             key={c}
                                             type="button"
                                             onClick={() => setBg(c)}
-                                            className={`h-9 w-9 rounded-full ring-2 transition-all ${
+                                            className={`h-9 w-9 rounded-full ring-2 transition-[box-shadow,scale] ${
                                                 bg === c
                                                     ? 'ring-primary scale-110'
                                                     : 'ring-transparent hover:ring-foreground-300'
@@ -240,11 +240,11 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
                                     <button
                                         type="button"
                                         onClick={() => setBg(undefined)}
-                                        className={`h-9 w-9 rounded-full ring-2 transition-all flex items-center justify-center text-xs
+                                        className={`h-9 w-9 rounded-full ring-2 transition-[box-shadow,scale] flex items-center justify-center text-xs
                                             ${bg === undefined
                                                 ? 'ring-primary scale-110'
                                                 : 'ring-transparent hover:ring-foreground-300'
-                                            } bg-content3 text-foreground-400`}
+                                            } bg-content3 text-foreground-600`}
                                     >
                                         ✕
                                     </button>

@@ -11,7 +11,6 @@ public class UserProfile
     [MaxLength(1000)] public string? Description { get; set; }
     [MaxLength(2000)] public string? AvatarUrl { get; set; }
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
-    public int Reputation { get; set; }
 
     [Column(TypeName = "varchar(10)")] public ThemePreference ThemePreference { get; set; } = ThemePreference.System;
 }

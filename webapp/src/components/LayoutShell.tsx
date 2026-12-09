@@ -24,6 +24,7 @@ export default function LayoutShell({
 }) {
     const pathname = usePathname();
     const isPokerRoom = /^\/planning-poker\/[0-9a-f]{8}-/.test(pathname);
+    const isChat = pathname === '/chat' || pathname.startsWith('/chat/');
     const [collapsed, setCollapsed] = useState(true);
 
     const sidebarCollapsed = isPokerRoom || collapsed;
@@ -36,8 +37,8 @@ export default function LayoutShell({
             <div className="flex flex-1 overflow-hidden mt-14">
                 {/* ── Collapsible Sidebar (hidden on mobile, always collapsed in poker rooms) ── */}
                 <aside
-                    className={`hidden md:block shrink-0 bg-content1 border-r border-content3/50 py-4
-                        transition-all duration-300 ease-out overflow-hidden
+                    className={`hidden md:block shrink-0 relative z-10 bg-content1 shadow-raise-sm py-4
+                        transition-[width,padding] duration-300 ease-out overflow-hidden
                         ${sidebarCollapsed ? 'w-[68px] px-2' : 'w-56 px-4'}`}
                 >
                     <SideMenu
@@ -47,12 +48,12 @@ export default function LayoutShell({
                 </aside>
 
                 {/* ── Main content ── */}
-                <main className={`flex-1 bg-background ${isPokerRoom ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+                <main className={`flex-1 bg-background ${isPokerRoom || isChat ? 'overflow-hidden' : 'overflow-y-auto'}`}>
                     {children}
                 </main>
 
                 {/* ── Right sidebar (only on non-poker pages, hidden on mobile) ── */}
-                {!isPokerRoom && (
+                {!isPokerRoom && !isChat && (
                     <div className="hidden lg:contents">
                         {rightSidebar}
                     </div>

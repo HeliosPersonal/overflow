@@ -18,6 +18,10 @@ export default auth((req) => {
     }
 
     if (session) {
+        // Chat is for full accounts only (spec D6): guests are sent to the page that hosts the upgrade form.
+        if (nextUrl.pathname.startsWith('/chat') && session.user?.isAnonymous) {
+            return NextResponse.redirect(new URL(`/profiles/${session.user.id}?reason=chat`, nextUrl));
+        }
         return NextResponse.next();
     }
 
@@ -27,9 +31,9 @@ export default auth((req) => {
 
 export const config = {
     matcher: [
-        '/questions/ask',
-        '/questions/:id/edit',
         '/session',
         '/admin/:path*',
+        '/chat',
+        '/chat/:path*',
     ]
 }

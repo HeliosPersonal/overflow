@@ -133,6 +133,12 @@ h6 { @apply text-base font-medium text-foreground-600; }
    Raised  : light inset top  + soft drop   → element appears elevated.
    Recessed: dark inset top   + faint lift  → element appears sunken.          */
 
+/* Accent text in dark: primary-400 (the button fill) is only ~3.8:1 on dark cards.
+   Use primary-300 for text so links and accent labels pass AA (see theme/contrast.test.ts). */
+.dark .text-primary {
+  color: var(--primary-300);
+}
+
 @layer utilities {
 
   /* Raised — light base */
@@ -174,3 +180,23 @@ h6 { @apply text-base font-medium text-foreground-600; }
   }
 }
 
+
+/* Chat code highlighting: rehype-highlight emits .hljs-* classes; colours come from theme tokens.
+   Code blocks sit on content3 (STYLE.md §1). Light uses the dark shades, dark the light ones, so every
+   token passes AA on that fill (checked in theme/contrast.test.ts, which parses these rules). */
+.hljs-comment, .hljs-quote { color: var(--foreground-600); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-built_in { color: var(--primary-700); }
+.hljs-string, .hljs-regexp, .hljs-addition { color: var(--success-800); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-variable, .hljs-template-variable { color: var(--warning-800); }
+.hljs-title, .hljs-section, .hljs-function .hljs-title, .hljs-class .hljs-title { color: var(--secondary-700); }
+.hljs-attr, .hljs-attribute, .hljs-name, .hljs-tag, .hljs-type { color: var(--primary-600); }
+.hljs-deletion, .hljs-meta { color: var(--danger-600); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 600; }
+
+.dark .hljs-keyword, .dark .hljs-selector-tag, .dark .hljs-literal, .dark .hljs-built_in { color: var(--primary-200); }
+.dark .hljs-string, .dark .hljs-regexp, .dark .hljs-addition { color: var(--success-200); }
+.dark .hljs-number, .dark .hljs-symbol, .dark .hljs-bullet, .dark .hljs-variable, .dark .hljs-template-variable { color: var(--warning-200); }
+.dark .hljs-title, .dark .hljs-section, .dark .hljs-function .hljs-title, .dark .hljs-class .hljs-title { color: var(--secondary-100); }
+.dark .hljs-attr, .dark .hljs-attribute, .dark .hljs-name, .dark .hljs-tag, .dark .hljs-type { color: var(--primary-100); }
+.dark .hljs-deletion, .dark .hljs-meta { color: var(--danger-100); }

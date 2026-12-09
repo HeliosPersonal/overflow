@@ -91,10 +91,10 @@ The webapp starts Google sign-in with `signIn('keycloak', { callbackUrl }, { kc_
 
 ## Admin Role
 
-The `admin` **realm** role (not a client role) controls tag management:
+The `admin` **realm** role (not a client role) controls admin-only features:
 
-- **Frontend:** `auth.ts` reads `realm_access.roles` and exposes it as `session.user.roles`. Users with `admin` see **Edit tags** on `/tags` and can open `/tags/manage`.
-- **Backend:** `[Authorize(Roles = "admin")]` on `TagsController`. Create, update, and delete return `403` without the role.
+- **Frontend:** `auth.ts` reads `realm_access.roles` and exposes it as `session.user.roles`. The `/admin/*` pages redirect users without `admin` to `/chat`.
+- **Backend:** `[Authorize(Roles = "admin")]` on ProfileService's `AdminController` and on StatsService's `/stats/admin/*` endpoints. Calls without the role return `403`.
 
 **Grant:** Admin UI → **Users** → user → **Role mapping** → **Assign role** → filter by realm roles → `admin`.
 
@@ -123,7 +123,7 @@ cd webapp && npm run dev
 
 Aspire starts Keycloak with a data volume but **does not import a realm**. On first run, import [`keycloak/overflow-local-realm.json`](./keycloak/overflow-local-realm.json) through the Admin UI at `http://localhost:6001/admin` (create realm from file). The file defines realm `overflow`, audience `overflow`, SSL disabled, and the local `overflow-web` and `overflow-admin` secrets.
 
-The file also seeds test users: `admin@overflow.local` (has `admin` role), `user@overflow.local`, and `ai-assistant@overflow.local`. Credentials are in the file. The AI user must match `AiAnswerOptions:AiEmail` and `AiPassword` in `Overflow.DataSeederService/appsettings.Development.json`. Change them together.
+The file also seeds test users: `admin@overflow.local` (has `admin` role), `user@overflow.local`, and `ai-assistant@overflow.local`. Credentials are in the file. `ai-assistant@overflow.local` is a leftover seed account: no running service uses it since the AI answer service was removed.
 
 `webapp/.env.development` is already set up for this stack.
 
@@ -154,4 +154,4 @@ Collections are in [`postman/`](./postman/): `overflow-api.postman_collection.js
 
 **Refresh token expired:** the user must sign in again. Check that `offline_access` is requested and the offline session idle timeout is at least 30 days.
 
-**Admin does not see "Edit tags" or gets 403:** confirm the `admin` realm role exists and is assigned, that the user signed out and back in, and that the token contains `admin` under `realm_access.roles`. A client role does not work.
+**Admin pages redirect or the API returns 403:** confirm the `admin` realm role exists and is assigned, that the user signed out and back in, and that the token contains `admin` under `realm_access.roles`. A client role does not work.

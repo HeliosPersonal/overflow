@@ -92,7 +92,6 @@ export const credentialsProvider = Credentials({
                 email: userInfo.email,
                 name: userInfo.name,
                 displayName,
-                reputation: profile?.reputation || 0,
                 isAnonymous,
                 // Anonymous users have emailVerified=true in Keycloak only to satisfy
                 // Direct Access Grant — their placeholder email is not actually verified.

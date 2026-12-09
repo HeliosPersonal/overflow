@@ -1,0 +1,22 @@
+# Build stage
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+WORKDIR /src
+
+COPY ["Directory.Build.props", "Directory.Packages.props", "./"]
+COPY ["Overflow.ChatService/Overflow.ChatService.csproj", "Overflow.ChatService/"]
+COPY ["Overflow.Common/Overflow.Common.csproj", "Overflow.Common/"]
+COPY ["Overflow.Contracts/Overflow.Contracts.csproj", "Overflow.Contracts/"]
+COPY ["Overflow.ServiceDefaults/Overflow.ServiceDefaults.csproj", "Overflow.ServiceDefaults/"]
+RUN dotnet restore "Overflow.ChatService/Overflow.ChatService.csproj"
+
+COPY . .
+RUN dotnet publish "Overflow.ChatService/Overflow.ChatService.csproj" -c Release -o /app/publish --no-restore /p:UseAppHost=false
+
+# Runtime stage
+FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS final
+WORKDIR /app
+EXPOSE 8080
+COPY --from=build /app/publish .
+
+USER $APP_UID
+ENTRYPOINT ["dotnet", "Overflow.ChatService.dll"]

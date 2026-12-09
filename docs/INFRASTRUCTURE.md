@@ -7,13 +7,13 @@ Related: [QUICKSTART](./QUICKSTART.md) · [Network](./NETWORK_ARCHITECTURE.md) �
 - **Cluster:** single-node K3s on a home server ("helios"), Flannel CNI, local-path storage.
 - **Edge:** Cloudflare (proxy, WAF, DDoS protection, DDNS) → home router (443) → NGINX Ingress.
 - **Environments:** staging (`apps-staging`, branch `development`) and production (`apps-production`, branch `main`).
-- **Shared infrastructure** (`infra-production`, managed by infrastructure-helios): PostgreSQL, RabbitMQ, Typesense, Keycloak, Ollama, and Grafana Alloy in `monitoring`.
+- **Shared infrastructure** (`infra-production`, managed by infrastructure-helios): PostgreSQL, RabbitMQ, Keycloak, Ollama, and Grafana Alloy in `monitoring`.
 
 | Namespace | Contents |
 |---|---|
 | `apps-staging` | Staging workloads |
 | `apps-production` | Production workloads |
-| `infra-production` | PostgreSQL (5432), RabbitMQ (5672 / management 15672), Typesense (8108), Keycloak (8080), Ollama (11434) |
+| `infra-production` | PostgreSQL (5432), RabbitMQ (5672 / management 15672), Keycloak (8080), Ollama (11434) |
 | `ingress` | NGINX Ingress Controller |
 | `monitoring` | Grafana Alloy, node-exporter, kube-state-metrics |
 
@@ -23,14 +23,11 @@ Each service is a `ClusterIP` service on port 8080. The webapp serves on 3000. R
 
 | Workload | Staging | Production |
 |---|---|---|
-| question-svc | 1 | 2 |
-| search-svc | 1 | 2 |
 | profile-svc | 1 | 2 |
 | stats-svc | 1 | 1 |
-| vote-svc | 1 | 1 |
+| chat-svc | 1 | 1 |
 | estimation-svc | 1 | 2 |
 | notification-svc | 1 | 1 |
-| data-seeder-svc | 1 | 1 |
 | overflow-webapp | 1 | 3 |
 
 Both overlays deploy the same set of services. See [NETWORK_ARCHITECTURE.md](./NETWORK_ARCHITECTURE.md) for routing and connections.
@@ -70,14 +67,14 @@ Full manifest reference: [k8s/README.md](../k8s/README.md).
 
 Split between two repositories:
 
-- **infrastructure-helios** (separate repo): PostgreSQL, RabbitMQ, Keycloak, Typesense, Ollama, NGINX Ingress, Grafana Alloy, DDNS, and the `cloudflare-origin` certificate secret. Its outputs are read via `terraform_remote_state`.
+- **infrastructure-helios** (separate repo): PostgreSQL, RabbitMQ, Keycloak, Ollama, NGINX Ingress, Grafana Alloy, DDNS, and the `cloudflare-origin` certificate secret. Its outputs are read via `terraform_remote_state`.
 - **this repo** (`terraform/`): per-environment databases, RabbitMQ vhosts (`overflow-staging`, `overflow-production`), copies of `cloudflare-origin` into the app namespaces, and the `overflow-infra-config` ConfigMaps.
 
 | File | Purpose |
 |---|---|
 | `provider.tf` | Azure Blob state backend (`rg-helios-tfstate` / `stheliosinfrastate`, key `overflow.tfstate`), kubernetes and null providers |
 | `data.tf` | Remote state from infrastructure-helios and locals (hosts, DB names, vhosts) |
-| `variables.tf` | `kubeconfig_path`, `pg_password`, `rabbit_password`, `typesense_api_key` |
+| `variables.tf` | `kubeconfig_path`, `pg_password`, `rabbit_password` |
 | `main.tf` | DB creation (`null_resource`), secret copies, ConfigMaps |
 | `outputs.tf` | Per-environment config outputs |
 
@@ -109,7 +106,7 @@ kubectl logs <pod> -n apps-staging
 **Service unreachable**
 ```bash
 kubectl get svc,endpoints -n apps-staging
-kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n apps-staging -- curl -v http://question-svc:8080/health
+kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n apps-staging -- curl -v http://chat-svc:8080/health
 ```
 
 **Cloudflare 526 (origin certificate invalid)**
@@ -124,7 +121,7 @@ kubectl port-forward svc/postgres 5432:5432 -n infra-production
 **Secrets not loading**
 ```bash
 kubectl get secret infisical-credentials -n apps-staging
-kubectl logs -n apps-staging -l app=question-svc | grep -i infisical
+kubectl logs -n apps-staging -l app=chat-svc | grep -i infisical
 ```
 
 ## Runbooks
@@ -142,21 +139,21 @@ kubectl rollout status deployment/<service> -n apps-staging
 
 **Rollback:**
 ```bash
-kubectl rollout history deployment/question-svc -n apps-staging
-kubectl rollout undo deployment/question-svc -n apps-staging --to-revision=2
+kubectl rollout history deployment/chat-svc -n apps-staging
+kubectl rollout undo deployment/chat-svc -n apps-staging --to-revision=2
 ```
 
 **Restart everything:** `kubectl rollout restart deployment -n apps-staging`
 
-**Database backup** (per-environment databases `<env>_questions`, `_profiles`, `_votes`, `_stats`, `_estimations`):
+**Database backup** (per-environment databases `<env>_profiles`, `_stats`, `_chats`, `_estimations`):
 ```bash
 kubectl port-forward svc/postgres 5432:5432 -n infra-production &
-for db in questions profiles votes stats estimations; do
+for db in profiles stats chats estimations; do
   pg_dump -h localhost -U postgres -d staging_$db > backup_staging_$db.sql
 done
 ```
 
-**Logs:** `kubectl logs -n apps-staging -l app=question-svc -f`, or `--all-containers=true --prefix=true` for every pod in the namespace.
+**Logs:** `kubectl logs -n apps-staging -l app=chat-svc -f`, or `--all-containers=true --prefix=true` for every pod in the namespace.
 
 ## Reference
 

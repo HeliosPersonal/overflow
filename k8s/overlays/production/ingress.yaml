@@ -11,123 +11,6 @@
 # ====================================================================================
 
 # ------------------------------------------------------------------------------
-# QUESTION SERVICE
-# ------------------------------------------------------------------------------
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: question-svc-ingress
-  namespace: apps-production
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /questions$1$2
-spec:
-  ingressClassName: nginx
-  tls:
-    - hosts:
-        - devoverflow.org
-        - www.devoverflow.org
-      secretName: cloudflare-origin
-  rules:
-    - host: devoverflow.org
-      http:
-        paths:
-          - path: /api/questions(/|$)(.*)
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: question-svc
-                port:
-                  number: 8080
-    - host: www.devoverflow.org
-      http:
-        paths:
-          - path: /api/questions(/|$)(.*)
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: question-svc
-                port:
-                  number: 8080
----
-# ------------------------------------------------------------------------------
-# TAGS (via Question Service)
-# ------------------------------------------------------------------------------
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: tags-ingress
-  namespace: apps-production
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /tags$1$2
-spec:
-  ingressClassName: nginx
-  tls:
-    - hosts:
-        - devoverflow.org
-        - www.devoverflow.org
-      secretName: cloudflare-origin
-  rules:
-    - host: devoverflow.org
-      http:
-        paths:
-          - path: /api/tags(/|$)(.*)
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: question-svc
-                port:
-                  number: 8080
-    - host: www.devoverflow.org
-      http:
-        paths:
-          - path: /api/tags(/|$)(.*)
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: question-svc
-                port:
-                  number: 8080
----
-# ------------------------------------------------------------------------------
-# SEARCH SERVICE
-# ------------------------------------------------------------------------------
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: search-svc-ingress
-  namespace: apps-production
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /search$1$2
-spec:
-  ingressClassName: nginx
-  tls:
-    - hosts:
-        - devoverflow.org
-        - www.devoverflow.org
-      secretName: cloudflare-origin
-  rules:
-    - host: devoverflow.org
-      http:
-        paths:
-          - path: /api/search(/|$)(.*)
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: search-svc
-                port:
-                  number: 8080
-    - host: www.devoverflow.org
-      http:
-        paths:
-          - path: /api/search(/|$)(.*)
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: search-svc
-                port:
-                  number: 8080
----
-# ------------------------------------------------------------------------------
 # STATS SERVICE
 # ------------------------------------------------------------------------------
 apiVersion: networking.k8s.io/v1
@@ -167,15 +50,18 @@ spec:
                   number: 8080
 ---
 # ------------------------------------------------------------------------------
-# VOTE SERVICE
+# CHAT SERVICE INGRESS (SSE: no buffering, long read timeout)
 # ------------------------------------------------------------------------------
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: vote-svc-ingress
+  name: chat-svc-ingress
   namespace: apps-production
   annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /votes$1$2
+    nginx.ingress.kubernetes.io/rewrite-target: /chats$1$2
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "330"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "330"
 spec:
   ingressClassName: nginx
   tls:
@@ -187,21 +73,21 @@ spec:
     - host: devoverflow.org
       http:
         paths:
-          - path: /api/votes(/|$)(.*)
+          - path: /api/chats(/|$)(.*)
             pathType: ImplementationSpecific
             backend:
               service:
-                name: vote-svc
+                name: chat-svc
                 port:
                   number: 8080
     - host: www.devoverflow.org
       http:
         paths:
-          - path: /api/votes(/|$)(.*)
+          - path: /api/chats(/|$)(.*)
             pathType: ImplementationSpecific
             backend:
               service:
-                name: vote-svc
+                name: chat-svc
                 port:
                   number: 8080
 ---

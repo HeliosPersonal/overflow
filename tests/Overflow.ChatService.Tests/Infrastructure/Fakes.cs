@@ -1,0 +1,108 @@
+using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using Overflow.ChatService.Infrastructure;
+using Overflow.ChatService.Llm;
+using Overflow.ChatService.Options;
+
+namespace Overflow.ChatService.Tests.Infrastructure;
+
+public sealed class FakePublisher : ITransactionalPublisher
+{
+    public List<object> Published { get; } = [];
+
+    public async Task SaveAndPublishAsync(DbContext db, IReadOnlyCollection<object> events, CancellationToken ct)
+    {
+        await db.SaveChangesAsync(ct);
+        Published.AddRange(events);
+    }
+}
+
+public sealed class FakeChatClient : IChatClient
+{
+    public Func<CancellationToken, IAsyncEnumerable<ChatResponseUpdate>> Stream { get; set; } =
+        ct => Updates(ct, "Hello");
+
+    public string ResponseText { get; set; } = "Fake title";
+
+    /// <summary>Runs while a non-streaming response is "in flight" (lets tests simulate concurrent edits).</summary>
+    public Func<Task>? OnResponse { get; set; }
+
+    public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (OnResponse is not null)
+        {
+            await OnResponse();
+        }
+
+        return new ChatResponse(new ChatMessage(ChatRole.Assistant, ResponseText));
+    }
+
+    public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
+        ChatOptions? options = null, CancellationToken cancellationToken = default) => Stream(cancellationToken);
+
+    public object? GetService(Type serviceType, object? serviceKey = null) => null;
+
+    public void Dispose() { }
+
+    public static async IAsyncEnumerable<ChatResponseUpdate> Updates(
+        [EnumeratorCancellation] CancellationToken ct, params string[] chunks)
+    {
+        foreach (var chunk in chunks)
+        {
+            ct.ThrowIfCancellationRequested();
+            await Task.Yield();
+            yield return new ChatResponseUpdate(ChatRole.Assistant, chunk);
+        }
+    }
+
+    public static ChatResponseUpdate Usage(long input, long output) =>
+        new() { Contents = [new UsageContent(new UsageDetails { InputTokenCount = input, OutputTokenCount = output })] };
+}
+
+public sealed class FakeModelRegistry(FakeChatClient client) : IModelRegistry
+{
+    public const string ModelA = "model-a";
+    public const string ModelB = "model-b";
+
+    public string DefaultModelId => ModelA;
+
+    public IReadOnlyList<ChatModelOptions> Models { get; } =
+    [
+        new() { Id = ModelA, Provider = "ollama", DisplayName = "A", ContextWindow = 8192 },
+        new() { Id = ModelB, Provider = "ollama", DisplayName = "B", ContextWindow = 8192 },
+    ];
+
+    public ChatModelOptions? Find(string modelId) => Models.FirstOrDefault(m => m.Id == modelId);
+
+    public IChatClient GetClient(string modelId) =>
+        Find(modelId) is null ? throw new ArgumentException(modelId) : client;
+
+    public ChatOptions CreateOptions(string modelId, int maxOutputTokens) =>
+        new() { ModelId = modelId, MaxOutputTokens = maxOutputTokens };
+}
+
+public sealed class FakeRateLimiter : IRateLimiter
+{
+    public RateLimitDecision Next { get; set; } = new(true, TimeSpan.Zero);
+    public Task<RateLimitDecision> TryAcquireAsync(string userId, CancellationToken ct) => Task.FromResult(Next);
+}
+
+public sealed class FakeGenerationLock : IGenerationLock
+{
+    public bool Busy { get; set; }
+    public int Released { get; private set; }
+
+    public Task<IAsyncDisposable?> TryAcquireAsync(string userId, CancellationToken ct) =>
+        Task.FromResult<IAsyncDisposable?>(Busy ? null : new Lease(this));
+
+    private sealed class Lease(FakeGenerationLock owner) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync()
+        {
+            owner.Released++;
+            return ValueTask.CompletedTask;
+        }
+    }
+}

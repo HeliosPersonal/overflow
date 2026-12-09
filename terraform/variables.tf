@@ -38,14 +38,3 @@ variable "rabbit_password" {
   sensitive   = true
   description = "RabbitMQ admin password (same as set in infrastructure-helios)"
 }
-
-# ====================================================================================
-# TYPESENSE API KEY
-# ====================================================================================
-
-variable "typesense_api_key" {
-  type        = string
-  sensitive   = true
-  description = "Typesense admin API key (same as set in infrastructure-helios)"
-}
-

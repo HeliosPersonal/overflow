@@ -16,7 +16,7 @@ Shared extensions and helpers used by all backend services.
 | `WolverineExtensions`             | `UseWolverineWithRabbitMqAsync()` — sets up Wolverine + RabbitMQ transport                 |
 | `HostExtensions`                  | `MigrateDbContextAsync<T>()` — runs EF Core migrations at startup                          |
 | `FusionCacheExtensions`           | `AddFusionCacheWithRedis()` — registers FusionCache with Redis L2 + backplane              |
-| `HealthCheckExtensions`           | `AddRabbitMqHealthCheck()`, `AddTypesenseHealthCheck()`, `AddDatabaseHealthCheck<T>()`     |
+| `HealthCheckExtensions`           | `AddRabbitMqHealthCheck()`, `AddDatabaseHealthCheck<T>()`                                  |
 
 ### Health/
 
@@ -24,7 +24,6 @@ Shared extensions and helpers used by all backend services.
 |--------------------------|--------------------------------------------|
 | `DatabaseHealthCheck<T>` | EF Core database connectivity health check |
 | `RabbitMqHealthCheck`    | RabbitMQ connectivity health check         |
-| `TypesenseHealthCheck`   | Typesense connectivity health check        |
 
 ### Options/
 

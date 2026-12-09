@@ -8,23 +8,20 @@ This directory contains Kubernetes manifests for deploying the Overflow applicat
 ```
 k8s/
 ├── base/                      # Base manifests for all services
-│   ├── data-seeder-svc/      # AI answer service (event-driven, RabbitMQ)
+│   ├── chat-svc/              # Chat service (topics, messages, SSE streaming, Ollama)
 │   ├── estimation-svc/        # Planning Poker estimation rooms
 │   ├── infisical/             # Infisical secret credentials
 │   ├── notification-svc/      # Notification dispatch service
 │   ├── overflow-webapp/       # Next.js web application
 │   ├── profile-svc/           # User profile service
-│   ├── question-svc/          # Question management service
-│   ├── search-svc/            # Search service (Typesense integration)
-│   ├── stats-svc/             # Statistics service
-│   └── vote-svc/              # Voting service
+│   └── stats-svc/             # Chat usage statistics
 ├── overlays/                  # Environment-specific configurations
 │   ├── staging/               # Staging environment (apps-staging namespace)
 │   └── production/            # Production environment (apps-production namespace)
 └── scripts/                   # Utility scripts
     ├── cleanup-k8s-resources.sh  # Automated cleanup of old resources
-    ├── reset-staging.sh          # Full staging data reset (drops all DBs + Typesense collection)
-    └── reset-production.sh       # Full production data reset (drops all DBs + Typesense collection)
+    ├── reset-staging.sh          # Full staging data reset (drops all DBs)
+    └── reset-production.sh       # Full production data reset (drops all DBs)
 ```
 
 ## Deployment
@@ -83,14 +80,11 @@ All application secrets (database passwords, API keys, RabbitMQ credentials, etc
 - `INFISICAL_CLIENT_SECRET`
 
 **Services using Infisical:**
-- ✅ data-seeder-svc
+- ✅ chat-svc
 - ✅ estimation-svc
 - ✅ notification-svc
 - ✅ profile-svc
-- ✅ question-svc
-- ✅ search-svc
 - ✅ stats-svc
-- ✅ vote-svc
 - ✅ overflow-webapp
 
 ## Service Architecture
@@ -128,15 +122,13 @@ The `cleanup-k8s-resources.sh` script automatically removes old Kubernetes resou
 The `reset-staging.sh` script wipes all staging data for a clean slate:
 
 - Scales down all deployments in `apps-staging` to 0
-- Drops and recreates all 5 PostgreSQL databases: `staging_questions`, `staging_profiles`, `staging_votes`, `staging_stats`, `staging_estimations`
-- Drops the Typesense collection `staging_questions` (auto-recreated by search-svc on startup)
+- Drops and recreates all 4 PostgreSQL databases: `staging_profiles`, `staging_stats`, `staging_chats`, `staging_estimations`
 - Purges all queues and exchanges in RabbitMQ vhost `overflow-staging` (auto-recreated by Wolverine on startup)
 - Scales all deployments back up to 1
 
 **Usage:**
 ```bash
 export PGPASSWORD=<postgres-password>
-export TYPESENSE_API_KEY=<typesense-api-key>
 export RABBITMQ_USER=<rabbitmq-user>
 export RABBITMQ_PASSWORD=<rabbitmq-password>
 ./k8s/scripts/reset-staging.sh
@@ -152,16 +144,14 @@ export RABBITMQ_PASSWORD=<rabbitmq-password>
 The `reset-production.sh` script wipes all production data for a clean slate:
 
 - Scales down all deployments in `apps-production` to 0
-- Drops and recreates all 5 PostgreSQL databases: `production_questions`, `production_profiles`, `production_votes`, `production_stats`, `production_estimations`
-- Drops the Typesense collection `production_questions` (auto-recreated by search-svc on startup)
+- Drops and recreates all 4 PostgreSQL databases: `production_profiles`, `production_stats`, `production_chats`, `production_estimations`
 - Purges all queues and exchanges in RabbitMQ vhost `overflow-production` (auto-recreated by Wolverine on startup)
 - Scales all deployments back up to 1
-- Pulls the Ollama model (`qwen3.5:4b`) so the DataSeeder can generate content
+- Pulls the Ollama model (`qwen3.5:4b`) that ChatService needs for answers
 
 **Usage:**
 ```bash
 export PGPASSWORD=<postgres-password>
-export TYPESENSE_API_KEY=<typesense-api-key>
 export RABBITMQ_USER=<rabbitmq-user>
 export RABBITMQ_PASSWORD=<rabbitmq-password>
 ./k8s/scripts/reset-production.sh
@@ -177,10 +167,10 @@ export RABBITMQ_PASSWORD=<rabbitmq-password>
 ### View Logs
 ```bash
 # All pods in namespace
-kubectl logs -n apps-staging -l app=question-svc --tail=100
+kubectl logs -n apps-staging -l app=chat-svc --tail=100
 
 # Follow logs
-kubectl logs -n apps-staging -l app=search-svc -f
+kubectl logs -n apps-staging -l app=chat-svc -f
 
 # Multiple pods
 kubectl logs -n apps-staging -l app=profile-svc --all-containers=true --prefix=true
@@ -189,16 +179,24 @@ kubectl logs -n apps-staging -l app=profile-svc --all-containers=true --prefix=t
 ### Scale Deployments
 ```bash
 # Scale up
-kubectl scale deployment question-svc -n apps-staging --replicas=3
+kubectl scale deployment chat-svc -n apps-staging --replicas=3
 
 # Scale down
-kubectl scale deployment question-svc -n apps-staging --replicas=1
+kubectl scale deployment chat-svc -n apps-staging --replicas=1
+```
+
+### Removing a service
+
+`kubectl apply -k` does not prune. When a service is removed from `base/` and the overlays, delete its live objects by hand:
+
+```bash
+kubectl delete deployment,service,ingress <service-name> -n apps-staging
 ```
 
 ### Restart Deployments
 ```bash
 # Rolling restart
-kubectl rollout restart deployment question-svc -n apps-staging
+kubectl rollout restart deployment chat-svc -n apps-staging
 
 # Restart all
 kubectl rollout restart deployment -n apps-staging
@@ -277,7 +275,7 @@ kubectl get endpoints -n apps-staging
 
 # Test from within cluster
 kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n apps-staging -- \
-  curl -v http://question-svc:8080/health
+  curl -v http://chat-svc:8080/health
 ```
 
 ### Too many old ReplicaSets

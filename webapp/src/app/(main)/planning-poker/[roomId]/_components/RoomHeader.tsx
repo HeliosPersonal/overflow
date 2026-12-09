@@ -14,7 +14,7 @@ const STATUS_COLOR_MAP: Record<string, 'success' | 'accent' | 'warning'> = {
 };
 
 function StatusBadge({status}: { status: string }) {
-    return <Chip size="sm" color={STATUS_COLOR_MAP[status] ?? 'default'} variant="tertiary">{status}</Chip>;
+    return <Chip size="sm" color={STATUS_COLOR_MAP[status] ?? 'default'} variant="tertiary" className="shrink-0">{status}</Chip>;
 }
 
 export default function RoomHeader({room, editingTitle, titleDraft, onTitleDraftChange, onStartEditingTitle, onRename, onCancelEditTitle, isModerator, isSpectator, isArchived, wsStatus, actionLoading, sidebarOpen, onCopyLink, onModeToggle, onArchive, onLeave, onToggleSidebar}: {
@@ -60,11 +60,11 @@ export default function RoomHeader({room, editingTitle, titleDraft, onTitleDraft
                         />
                     ) : (
                         <div
-                            className={`flex items-center gap-1 sm:gap-1.5 min-w-0 max-w-[60%] sm:max-w-[50%] ${canEditTitle ? 'group cursor-pointer' : ''}`}
+                            className={`flex items-center gap-1 sm:gap-1.5 min-w-0 max-w-full sm:max-w-[50%] ${canEditTitle ? 'group cursor-pointer' : ''}`}
                             onClick={canEditTitle ? onStartEditingTitle : undefined}>
                             <h1 className="text-sm sm:text-lg font-bold truncate text-center">{room.title}</h1>
                             {canEditTitle && (
-                                <Pencil className={`${ICON_SM} text-foreground-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0`}/>
+                                <Pencil className={`${ICON_SM} text-foreground-500 opacity-0 group-hover:opacity-100 transition-opacity shrink-0`}/>
                             )}
                         </div>
                     )}
