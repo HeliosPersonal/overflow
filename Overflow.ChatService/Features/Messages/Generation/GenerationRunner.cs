@@ -57,6 +57,10 @@ public sealed class GenerationRunner(
             {
                 client = models.GetClient(request.ModelId);
                 chatOptions = models.CreateOptions(request.ModelId, opts.MaxOutputTokens);
+                if (request.Search is not null)
+                {
+                    chatOptions.Tools = [request.Search.Tool];
+                }
             }
             catch (Exception ex)
             {
@@ -72,9 +76,11 @@ public sealed class GenerationRunner(
                 .GetStreamingResponseAsync(request.Context, chatOptions, linked.Token)
                 .GetAsyncEnumerator(linked.Token);
 
+            var reportedSearchCalls = 0;
             while (stream is not null)
             {
                 string? delta;
+                var toolEvents = new List<ChatStreamEvent>();
                 try
                 {
                     if (!await stream.MoveNextAsync())
@@ -84,9 +90,24 @@ public sealed class GenerationRunner(
 
                     foreach (var content in stream.Current.Contents)
                     {
-                        if (content is UsageContent u)
+                        switch (content)
                         {
-                            usage = u.Details;
+                            case UsageContent u:
+                                // One usage chunk per model pass; a tool round has several.
+                                usage = Accumulate(usage, u.Details);
+                                break;
+                            case FunctionCallContent call:
+                                // A tool round delays the first token (search + a second model pass).
+                                ttftCts.CancelAfter(Timeout.InfiniteTimeSpan);
+                                toolEvents.Add(ChatStreamEvent.ToolStart(call.CallId, call.Name, QueryOf(call)));
+                                break;
+                            case FunctionResultContent result:
+                                if (request.Search is { } search && search.TryGetCall(reportedSearchCalls++, out var finished))
+                                {
+                                    toolEvents.Add(ChatStreamEvent.ToolEnd(result.CallId, finished.Results, finished.Failed));
+                                }
+
+                                break;
                         }
                     }
 
@@ -112,6 +133,11 @@ public sealed class GenerationRunner(
                     errorCode = "provider_error";
                     errorMessage = "The model is unavailable. Try again later.";
                     break;
+                }
+
+                foreach (var toolEvent in toolEvents)
+                {
+                    yield return toolEvent;
                 }
 
                 if (string.IsNullOrEmpty(delta))
@@ -172,6 +198,17 @@ public sealed class GenerationRunner(
         }
     }
 
+    private static UsageDetails Accumulate(UsageDetails? total, UsageDetails next) => new()
+    {
+        InputTokenCount = Sum(total?.InputTokenCount, next.InputTokenCount),
+        OutputTokenCount = Sum(total?.OutputTokenCount, next.OutputTokenCount),
+    };
+
+    private static long? Sum(long? a, long? b) => a is null ? b : b is null ? a : a + b;
+
+    private static string QueryOf(FunctionCallContent call) =>
+        call.Arguments is not null && call.Arguments.TryGetValue("query", out var q) ? q?.ToString() ?? "" : "";
+
     private readonly record struct Outcome(int PromptTokens, int CompletionTokens, bool Estimated, int LatencyMs, int? TtftMs);
 
     /// <summary>Atomically stores the assistant message (if any text) and publishes ChatMessageCompleted. Never uses the request token.</summary>
@@ -192,6 +229,17 @@ public sealed class GenerationRunner(
             return null;
         }
 
+        List<MessageSource>? sources = null;
+        List<string>? queries = null;
+        if (request.Search is { Calls.Count: > 0 } search)
+        {
+            queries = [.. search.Calls.Select(c => c.Query)];
+            if (search.Sources.Count > 0)
+            {
+                sources = [.. search.Sources.Select(s => new MessageSource { Title = s.Title, Url = s.Url, Snippet = s.Snippet })];
+            }
+        }
+
         topic.UpdatedAt = now;
         if (content.Length > 0)
         {
@@ -209,6 +257,8 @@ public sealed class GenerationRunner(
                 LatencyMs = latencyMs,
                 TtftMs = ttftMs,
                 ParentMessageId = request.UserMessageId,
+                Sources = sources,
+                SearchQueries = queries,
                 CreatedAt = now,
             });
         }

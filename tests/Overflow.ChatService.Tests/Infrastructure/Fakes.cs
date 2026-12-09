@@ -40,8 +40,16 @@ public sealed class FakeChatClient : IChatClient
         return new ChatResponse(new ChatMessage(ChatRole.Assistant, ResponseText));
     }
 
+    public IReadOnlyList<ChatMessage> LastMessages { get; private set; } = [];
+    public ChatOptions? LastOptions { get; private set; }
+
     public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages,
-        ChatOptions? options = null, CancellationToken cancellationToken = default) => Stream(cancellationToken);
+        ChatOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        LastMessages = messages.ToList();
+        LastOptions = options;
+        return Stream(cancellationToken);
+    }
 
     public object? GetService(Type serviceType, object? serviceKey = null) => null;
 

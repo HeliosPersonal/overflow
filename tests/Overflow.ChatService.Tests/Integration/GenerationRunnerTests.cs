@@ -4,6 +4,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Testing;
 using Overflow.ChatService.Data;
 using Overflow.ChatService.Features.Messages.Generation;
+using Overflow.ChatService.Llm.Search;
 using Overflow.ChatService.Models;
 using Overflow.ChatService.Options;
 using Overflow.ChatService.Tests.Infrastructure;
@@ -258,5 +259,117 @@ public class GenerationRunnerTests(PostgresFixture pg)
         Assert.Equal(["start", "delta", "error"], events.Select(e => e.Event));
         Assert.Equal("topic_deleted", ((ErrorData)events[^1].Data).Code);
         Assert.Empty(publisher.Published);
+    }
+
+    private static GenerationRequest SearchRequest(Topic topic, Message userMsg, SearchSession session) =>
+        Request(topic, userMsg) with { Search = session };
+
+    /// <summary>Behaves like the function-invocation loop: call → tool runs → result → answer, with a usage chunk per model pass.</summary>
+    private static async IAsyncEnumerable<ChatResponseUpdate> ToolRound(
+        SearchSession session, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        yield return FakeChatClient.Usage(10, 2);
+        yield return new ChatResponseUpdate(ChatRole.Assistant,
+            [new FunctionCallContent("c1", "web_search", new Dictionary<string, object?> { ["query"] = "dotnet" })]);
+        var text = await session.SearchAsync("dotnet", ct);
+        yield return new ChatResponseUpdate(ChatRole.Tool, [new FunctionResultContent("c1", text)]);
+        yield return new ChatResponseUpdate(ChatRole.Assistant, "Answer [1]");
+        yield return FakeChatClient.Usage(20, 5);
+    }
+
+    [DockerFact]
+    public async Task WebSearch_EmitsToolEvents_SumsUsage_AndPersistsSources()
+    {
+        var (topic, userMsg) = await Seed();
+        var factory = new FakeSearchSessionFactory();
+        var session = factory.Create("x");
+        var client = new FakeChatClient { Stream = ct => ToolRound(session, ct) };
+        var publisher = new FakePublisher();
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, publisher), SearchRequest(topic, userMsg, session));
+        }
+
+        Assert.Equal(["start", "tool_start", "tool_end", "delta", "done"], events.Select(e => e.Event));
+        var start = Assert.IsType<ToolStartData>(events[1].Data);
+        Assert.Equal(("c1", "web_search", "dotnet"), (start.Id, start.Name, start.Query));
+        var end = Assert.IsType<ToolEndData>(events[2].Data);
+        Assert.Equal("c1", end.Id);
+        Assert.False(end.Failed);
+        Assert.Equal("https://one.example/a", Assert.Single(end.Sources).Url);
+
+        // The runner must expose the web_search tool to the model.
+        Assert.Equal("web_search", Assert.Single(client.LastOptions!.Tools!).Name);
+
+        await using var read = pg.CreateDbContext();
+        var reply = await read.Messages.SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.Assistant);
+        Assert.Equal("Answer [1]", reply.Content);
+        Assert.Equal(30, reply.PromptTokens);      // 10 + 20 across both model passes
+        Assert.Equal(7, reply.CompletionTokens);   // 2 + 5
+        Assert.Equal("https://one.example/a", Assert.Single(reply.Sources!).Url);
+        Assert.Equal(["dotnet"], reply.SearchQueries);
+    }
+
+    [DockerFact]
+    public async Task WebSearch_SlowSearch_DoesNotTripTheTtftTimeout()
+    {
+        var (topic, userMsg) = await Seed();
+        var factory = new FakeSearchSessionFactory();
+        factory.Provider.OnSearch = ct => Task.Delay(TimeSpan.FromSeconds(2), ct);
+        var session = factory.Create("x");
+        var client = new FakeChatClient { Stream = ct => ToolRound(session, ct) };
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, new FakePublisher(), ttftSeconds: 1), SearchRequest(topic, userMsg, session));
+        }
+
+        Assert.Equal("done", events[^1].Event);
+    }
+
+    [DockerFact]
+    public async Task WebSearch_FailedSearch_IsReportedAsFailedToolEnd()
+    {
+        var (topic, userMsg) = await Seed();
+        var factory = new FakeSearchSessionFactory();
+        factory.Provider.Throw = true;
+        var session = factory.Create("x");
+        var client = new FakeChatClient { Stream = ct => ToolRound(session, ct) };
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, new FakePublisher()), SearchRequest(topic, userMsg, session));
+        }
+
+        var end = Assert.IsType<ToolEndData>(events.Single(e => e.Event == "tool_end").Data);
+        Assert.True(end.Failed);
+        Assert.Empty(end.Sources);
+
+        await using var read = pg.CreateDbContext();
+        var reply = await read.Messages.SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.Assistant);
+        Assert.Null(reply.Sources);          // nothing usable was found
+        Assert.Equal(["dotnet"], reply.SearchQueries);
+    }
+
+    [DockerFact]
+    public async Task WithoutSearch_NoToolsAreSent_AndNoSourcesPersisted()
+    {
+        var (topic, userMsg) = await Seed();
+        var client = new FakeChatClient();
+
+        await using (var db = pg.CreateDbContext())
+        {
+            await Run(Runner(db, client, new FakePublisher()), Request(topic, userMsg));
+        }
+
+        Assert.Null(client.LastOptions!.Tools);
+        await using var read = pg.CreateDbContext();
+        var reply = await read.Messages.SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.Assistant);
+        Assert.Null(reply.Sources);
+        Assert.Null(reply.SearchQueries);
     }
 }
