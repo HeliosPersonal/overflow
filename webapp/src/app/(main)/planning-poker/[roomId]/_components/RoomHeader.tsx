@@ -1,21 +1,20 @@
 'use client';
 
 import {
-    Button, Chip, Tooltip,
-    Dropdown, DropdownTrigger, DropdownMenu, DropdownItem,
-} from "@heroui/react";
-import {
     ClipboardCopy, LogOut, Eye, EyeOff, Archive, Pencil, Menu, MoreVertical,
 } from "lucide-react";
 import type {PlanningPokerRoom} from "@/lib/types";
 import {ICON_SM, TITLE_MAX_LENGTH} from "./room-constants";
+import {Chip, Dropdown, Label} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import Hint from '@/components/ui/Hint';
 
-const STATUS_COLOR_MAP: Record<string, 'success' | 'primary' | 'warning'> = {
-    Voting: 'success', Revealed: 'primary', Archived: 'warning',
+const STATUS_COLOR_MAP: Record<string, 'success' | 'accent' | 'warning'> = {
+    Voting: 'success', Revealed: 'accent', Archived: 'warning',
 };
 
 function StatusBadge({status}: { status: string }) {
-    return <Chip size="sm" color={STATUS_COLOR_MAP[status] ?? 'default'} variant="bordered">{status}</Chip>;
+    return <Chip size="sm" color={STATUS_COLOR_MAP[status] ?? 'default'} variant="tertiary">{status}</Chip>;
 }
 
 export default function RoomHeader({room, editingTitle, titleDraft, onTitleDraftChange, onStartEditingTitle, onRename, onCancelEditTitle, isModerator, isSpectator, isArchived, wsStatus, actionLoading, sidebarOpen, onCopyLink, onModeToggle, onArchive, onLeave, onToggleSidebar}: {
@@ -71,7 +70,7 @@ export default function RoomHeader({room, editingTitle, titleDraft, onTitleDraft
                     )}
                     <StatusBadge status={room.status}/>
                     {wsStatus !== 'connected' && (
-                        <Chip size="sm" color="warning" variant="dot" className="shrink-0 hidden sm:inline-flex">
+                        <Chip size="sm" color="warning" variant="soft" className="shrink-0 hidden sm:inline-flex">
                             {wsStatus === 'connecting' ? 'Reconnecting…' : 'Offline'}
                         </Chip>
                     )}
@@ -79,71 +78,65 @@ export default function RoomHeader({room, editingTitle, titleDraft, onTitleDraft
 
                 {/* Right: actions */}
                 <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                    <Tooltip content="Copy room link">
-                        <Button size="sm" variant="flat" isIconOnly onPress={onCopyLink}>
+                    <Hint content="Copy room link">
+                        <Button variant="secondary" size="sm" isIconOnly onPress={onCopyLink}>
                             <ClipboardCopy className={ICON_SM}/>
                         </Button>
-                    </Tooltip>
+                    </Hint>
                     {!isArchived && (
                         <span className="hidden sm:inline-flex">
-                            <Tooltip content={isSpectator ? 'Switch to Participant' : 'Switch to Spectator'}>
-                                <Button size="sm" variant="flat" isIconOnly
+                            <Hint content={isSpectator ? 'Switch to Participant' : 'Switch to Spectator'}>
+                                <Button variant="secondary" size="sm" isIconOnly
                                         onPress={onModeToggle} isLoading={actionLoading === 'Mode'}>
                                     {isSpectator ? <EyeOff className={ICON_SM}/> : <Eye className={ICON_SM}/>}
                                 </Button>
-                            </Tooltip>
+                            </Hint>
                         </span>
                     )}
                     {canEditTitle && (
                         <span className="hidden sm:inline-flex">
-                            <Tooltip content="Archive room">
-                                <Button size="sm" variant="flat" color="danger" isIconOnly
+                            <Hint content="Archive room">
+                                <Button variant="danger-soft" size="sm" isIconOnly
                                         onPress={onArchive} isLoading={actionLoading === 'Archive'}>
                                     <Archive className={ICON_SM}/>
                                 </Button>
-                            </Tooltip>
+                            </Hint>
                         </span>
                     )}
-                    <Tooltip content="Leave room">
-                        <Button size="sm" variant="flat" color="danger" isIconOnly onPress={onLeave}>
+                    <Hint content="Leave room">
+                        <Button variant="danger-soft" size="sm" isIconOnly onPress={onLeave}>
                             <LogOut className={ICON_SM}/>
                         </Button>
-                    </Tooltip>
+                    </Hint>
                     <div className="w-px h-6 bg-content3 mx-0.5 hidden sm:block"/>
-                    <Tooltip content="Tasks & History">
-                        <Button size="sm" variant={sidebarOpen ? 'solid' : 'flat'} isIconOnly onPress={onToggleSidebar}>
+                    <Hint content="Tasks & History">
+                        <Button size="sm" variant={sidebarOpen ? 'primary' : 'secondary'} isIconOnly onPress={onToggleSidebar}>
                             <Menu className={ICON_SM}/>
                         </Button>
-                    </Tooltip>
+                    </Hint>
                     <span className="sm:hidden">
-                        <Dropdown placement="bottom-end">
-                            <DropdownTrigger>
-                                <Button size="sm" variant="flat" isIconOnly aria-label="More actions">
-                                    <MoreVertical className={ICON_SM}/>
-                                </Button>
-                            </DropdownTrigger>
-                            <DropdownMenu aria-label="More actions">
-                                {!isArchived ? (
-                                    <DropdownItem
-                                        key="mode"
-                                        startContent={isSpectator ? <EyeOff className={ICON_SM}/> : <Eye className={ICON_SM}/>}
-                                        onPress={onModeToggle}
-                                    >
-                                        {isSpectator ? 'Switch to Participant' : 'Switch to Spectator'}
-                                    </DropdownItem>
-                                ) : null}
-                                {canEditTitle ? (
-                                    <DropdownItem
-                                        key="archive"
-                                        startContent={<Archive className={ICON_SM}/>}
-                                        className="text-danger"
-                                        color="danger"
-                                        onPress={onArchive}
-                                    >
-                                        Archive room
-                                    </DropdownItem>
-                                ) : null}
-                            </DropdownMenu>
+                        <Dropdown>
+                            <Button variant="secondary" size="sm" isIconOnly aria-label="More actions">
+                                <MoreVertical className={ICON_SM}/>
+                            </Button>
+                            <Dropdown.Popover placement="bottom end">
+                                <Dropdown.Menu aria-label="More actions"
+                                    onAction={key => key === 'mode' ? onModeToggle() : onArchive()}>
+                                    {!isArchived ? (
+                                        <Dropdown.Item id="mode"
+                                            textValue={isSpectator ? 'Switch to Participant' : 'Switch to Spectator'}>
+                                            {isSpectator ? <EyeOff className={ICON_SM}/> : <Eye className={ICON_SM}/>}
+                                            <Label>{isSpectator ? 'Switch to Participant' : 'Switch to Spectator'}</Label>
+                                        </Dropdown.Item>
+                                    ) : null}
+                                    {canEditTitle ? (
+                                        <Dropdown.Item id="archive" textValue="Archive room" variant="danger">
+                                            <Archive className={ICON_SM}/>
+                                            <Label>Archive room</Label>
+                                        </Dropdown.Item>
+                                    ) : null}
+                                </Dropdown.Menu>
+                            </Dropdown.Popover>
                         </Dropdown>
                     </span>
                 </div>

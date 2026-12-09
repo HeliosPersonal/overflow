@@ -11,7 +11,6 @@
  */
 
 import { Writable } from 'stream';
-import type { AnyValueMap } from '@opentelemetry/api-logs';
 
 /** Minimal duck-type covering the Logger.emit() method we actually need */
 interface OtelEmitter {
@@ -57,15 +56,17 @@ export function createOtelLogStream(otelLogger: OtelEmitter): Writable {
             try {
                 const line = (typeof chunk === 'string' ? chunk : chunk.toString()).trim();
                 if (line) {
-                    const { level, time, msg, pid: _pid, hostname: _hostname,
-                            trace_id, span_id, trace_flags, ...attrs } = JSON.parse(line);
+                    const { level, time, msg, trace_id, span_id, trace_flags, ...attrs } = JSON.parse(line);
+                    // pid/hostname are already part of the OTEL resource
+                    delete attrs.pid;
+                    delete attrs.hostname;
                     const levelNum: number = typeof level === 'number' ? level : 30;
 
                     otelLogger.emit({
                         severityNumber: pinoLevelToOtelSeverity(levelNum),
                         severityText: PINO_LEVEL_NAMES[levelNum] ?? String(level),
                         body: typeof msg === 'string' ? msg : String(msg ?? ''),
-                        attributes: attrs as AnyValueMap,
+                        attributes: attrs,
                         timestamp: time ? new Date(time as string) : new Date(),
                         // Link this log record to the active trace so Grafana shows
                         // the "Logs" panel inside the trace view.

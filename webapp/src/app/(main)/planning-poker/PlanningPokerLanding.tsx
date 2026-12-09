@@ -2,23 +2,16 @@
 
 import {useEffect, useState} from "react";
 import {useRouter} from "next/navigation";
-import {
-    AvatarGroup,
-    Button,
-    Chip,
-    Dropdown,
-    DropdownItem,
-    DropdownMenu,
-    DropdownTrigger,
-    Spinner,
-    Tooltip,
-} from "@heroui/react";
 import {Dices} from "@/components/animated-icons";
 import {MoreVertical, Archive, Trash2} from "lucide-react";
 import type {PlanningPokerRoomSummary} from "@/lib/types";
 import {timeAgo} from "@/lib/util";
 import {differenceInDays} from "date-fns";
 import DiceBearAvatar from "@/components/DiceBearAvatar";
+import {AvatarGroup, Chip, Dropdown, Label} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
+import Hint from '@/components/ui/Hint';
 
 function retentionLabel(r: PlanningPokerRoomSummary): {text: string; color: 'warning' | 'danger' | 'default'} | null {
     if (r.status === 'Archived' && r.archivedAtUtc) {
@@ -95,7 +88,6 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                     </p>
                 </div>
                 <Button
-                    color="primary"
                     size="lg"
                     startContent={<Dices size={20}/>}
                     onPress={() => router.push('/planning-poker/new')}
@@ -119,7 +111,7 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                     </p>
                 ) : sessionsLoading ? (
                     <div className="flex justify-center py-10">
-                        <Spinner size="md" label="Loading sessions…"/>
+                        <LoadingSpinner label="Loading sessions…"/>
                     </div>
                 ) : recentSessions.length === 0 ? (
                     <p className="text-foreground-400 text-sm">
@@ -157,11 +149,11 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                                                     )}
                                                 </td>
                                                 <td className="py-3 pr-4">
-                                                    <Tooltip content={r.isModerator ? 'You' : r.creatorDisplayName} placement="top">
+                                                    <Hint content={r.isModerator ? 'You' : r.creatorDisplayName} placement="top">
                                                         <span className="inline-flex">
                                                             <DiceBearAvatar avatarJson={r.creatorAvatarUrl} name={r.creatorDisplayName} size="sm"/>
                                                         </span>
-                                                    </Tooltip>
+                                                    </Hint>
                                                 </td>
                                                 <td className="py-3 pr-4">
                                                     <div className="flex items-center gap-2">
@@ -172,32 +164,16 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                                                 <td className="py-3 pr-4">
                                                     <AvatarGroup max={5} size="sm">
                                                         {r.participants.map((p, i) => (
-                                                            <Tooltip key={i} content={p.displayName} placement="top">
+                                                            <Hint key={i} content={p.displayName} placement="top">
                                                                 <span className="inline-flex">
                                                                     <DiceBearAvatar avatarJson={p.avatarUrl} name={p.displayName} size="sm"/>
                                                                 </span>
-                                                            </Tooltip>
+                                                            </Hint>
                                                         ))}
                                                     </AvatarGroup>
                                                 </td>
                                                 <td className="py-3 text-right" onClick={e => e.stopPropagation()}>
-                                                    <Dropdown placement="bottom-end">
-                                                        <DropdownTrigger>
-                                                            <Button isIconOnly size="sm" variant="light" aria-label="Room actions">
-                                                                <MoreVertical className="h-4 w-4 text-foreground-400"/>
-                                                            </Button>
-                                                        </DropdownTrigger>
-                                                        <DropdownMenu aria-label="Room actions">
-                                                            <DropdownItem key="archive" startContent={<Archive className="h-4 w-4"/>}
-                                                                isDisabled={r.status === 'Archived'} onPress={() => handleArchive(r.roomId)}>
-                                                                Archive
-                                                            </DropdownItem>
-                                                            <DropdownItem key="delete" startContent={<Trash2 className="h-4 w-4"/>}
-                                                                className="text-danger" color="danger" onPress={() => handleDelete(r.roomId)}>
-                                                                Delete
-                                                            </DropdownItem>
-                                                        </DropdownMenu>
-                                                    </Dropdown>
+                                                    <RoomActionsMenu room={r} onArchive={handleArchive} onDelete={handleDelete}/>
                                                 </td>
                                             </tr>
                                         );
@@ -232,33 +208,17 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                                                 </div>
                                             </div>
                                             <div onClick={e => e.stopPropagation()}>
-                                                <Dropdown placement="bottom-end">
-                                                    <DropdownTrigger>
-                                                        <Button isIconOnly size="sm" variant="light" aria-label="Room actions">
-                                                            <MoreVertical className="h-4 w-4 text-foreground-400"/>
-                                                        </Button>
-                                                    </DropdownTrigger>
-                                                    <DropdownMenu aria-label="Room actions">
-                                                        <DropdownItem key="archive" startContent={<Archive className="h-4 w-4"/>}
-                                                            isDisabled={r.status === 'Archived'} onPress={() => handleArchive(r.roomId)}>
-                                                            Archive
-                                                        </DropdownItem>
-                                                        <DropdownItem key="delete" startContent={<Trash2 className="h-4 w-4"/>}
-                                                            className="text-danger" color="danger" onPress={() => handleDelete(r.roomId)}>
-                                                            Delete
-                                                        </DropdownItem>
-                                                    </DropdownMenu>
-                                                </Dropdown>
+                                                <RoomActionsMenu room={r} onArchive={handleArchive} onDelete={handleDelete}/>
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-2 mt-1 ml-1">
                                             <AvatarGroup max={4} size="sm">
                                                 {r.participants.map((p, i) => (
-                                                    <Tooltip key={i} content={p.displayName} placement="top">
+                                                    <Hint key={i} content={p.displayName} placement="top">
                                                         <span className="inline-flex">
                                                             <DiceBearAvatar avatarJson={p.avatarUrl} name={p.displayName} size="sm"/>
                                                         </span>
-                                                    </Tooltip>
+                                                    </Hint>
                                                 ))}
                                             </AvatarGroup>
                                         </div>
@@ -274,12 +234,39 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
     );
 }
 
+function RoomActionsMenu({room, onArchive, onDelete}: {
+    room: PlanningPokerRoomSummary;
+    onArchive: (roomId: string) => void;
+    onDelete: (roomId: string) => void;
+}) {
+    return (
+        <Dropdown>
+            <Button variant="ghost" isIconOnly size="sm" aria-label="Room actions">
+                <MoreVertical className="h-4 w-4 text-foreground-400"/>
+            </Button>
+            <Dropdown.Popover placement="bottom end">
+                <Dropdown.Menu aria-label="Room actions" disabledKeys={room.status === 'Archived' ? ['archive'] : []}
+                    onAction={key => key === 'archive' ? onArchive(room.roomId) : onDelete(room.roomId)}>
+                    <Dropdown.Item id="archive" textValue="Archive">
+                        <Archive className="h-4 w-4"/>
+                        <Label>Archive</Label>
+                    </Dropdown.Item>
+                    <Dropdown.Item id="delete" textValue="Delete" variant="danger">
+                        <Trash2 className="h-4 w-4"/>
+                        <Label>Delete</Label>
+                    </Dropdown.Item>
+                </Dropdown.Menu>
+            </Dropdown.Popover>
+        </Dropdown>
+    );
+}
+
 function RoomStatusChip({status}: {status: string}) {
-    const colorMap: Record<string, 'success' | 'secondary' | 'warning'> = {
+    const colorMap: Record<string, 'success' | 'accent' | 'warning'> = {
         Voting: 'success',
-        Revealed: 'secondary',
+        Revealed: 'accent',
         Archived: 'warning',
     };
-    return <Chip size="sm" color={colorMap[status] ?? 'default'} variant="bordered">{status}</Chip>;
+    return <Chip size="sm" color={colorMap[status] ?? 'default'} variant="tertiary">{status}</Chip>;
 }
 

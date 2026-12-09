@@ -8,7 +8,13 @@ type ConnectionStatus = 'connecting' | 'connected' | 'disconnected' | 'error';
 
 export function useRoomWebSocket(roomId: string | null) {
     const [room, setRoom] = useState<PlanningPokerRoom | null>(null);
-    const [status, setStatus] = useState<ConnectionStatus>('disconnected');
+    const [status, setStatus] = useState<ConnectionStatus>(roomId ? 'connecting' : 'disconnected');
+    const [prevRoomId, setPrevRoomId] = useState(roomId);
+    if (prevRoomId !== roomId) {
+        // Reset status during render when the room changes (avoids setState in an effect)
+        setPrevRoomId(roomId);
+        setStatus(roomId ? 'connecting' : 'disconnected');
+    }
     const wsRef = useRef<WebSocket | null>(null);
 
     const connect = useCallback(() => {
@@ -28,8 +34,6 @@ export function useRoomWebSocket(roomId: string | null) {
         } else {
             return;
         }
-        
-        setStatus('connecting');
         
         const ws = new WebSocket(wsUrl);
         wsRef.current = ws;

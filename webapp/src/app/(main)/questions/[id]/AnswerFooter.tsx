@@ -3,11 +3,11 @@
 import {Answer} from "@/lib/types";
 import AuthorBadge from "@/components/AuthorBadge";
 import {handleError} from "@/lib/util";
-import { Button } from "@heroui/button";
 import {User} from "next-auth";
 import {useState, useTransition} from "react";
 import {deleteAnswer} from "@/lib/actions/question-actions";
 import {useAnswerStore} from "@/lib/hooks/useAnswerStore";
+import {Button} from '@/components/ui/Button';
 
 type Props = {
     answer: Answer;
@@ -38,7 +38,7 @@ export default function AnswerFooter({ answer, currentUser, isAdmin }: Props) {
                 {(isOwner || isAdmin) &&
                 <>
                     {isOwner && (
-                        <Button
+                        <Button variant="ghost" className="text-accent"
                             isDisabled={!!editableAnswer}
                             onPress={() => {
                                 setAnswer(answer);
@@ -48,16 +48,12 @@ export default function AnswerFooter({ answer, currentUser, isAdmin }: Props) {
                                 }, 100);
                             }}
                             size='sm'
-                            variant='light'
-                            color='primary'
                         >Edit</Button>
                     )}
-                    <Button
+                    <Button variant="ghost" className="text-danger"
                         isLoading={pending && answer.id === deleteTarget}
                         onPress={handleDelete}
                         size='sm'
-                        variant='light'
-                        color='danger'
                     >Delete</Button>
                 </>}
             </div>

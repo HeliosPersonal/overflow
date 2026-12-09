@@ -28,9 +28,11 @@ const isDev = process.env.NODE_ENV !== 'production';
 
 const LOGGER_KEY = Symbol.for('overflow.pino.logger');
 
+const globalStore = () => globalThis as unknown as Record<symbol, Logger | undefined>;
+
 function getGlobalLogger(): Logger {
-    if (!(globalThis as any)[LOGGER_KEY]) {
-        (globalThis as any)[LOGGER_KEY] = pino({
+    if (!globalStore()[LOGGER_KEY]) {
+        globalStore()[LOGGER_KEY] = pino({
             level: process.env.LOG_LEVEL ?? (isDev ? 'debug' : 'info'),
             serializers: pino.stdSerializers,
             ...(isDev
@@ -46,7 +48,7 @@ function getGlobalLogger(): Logger {
                 }),
         });
     }
-    return (globalThis as any)[LOGGER_KEY] as Logger;
+    return globalStore()[LOGGER_KEY] as Logger;
 }
 
 // ─── Internal setter (used by logger.node.ts only) ────────────────────────────
@@ -57,7 +59,7 @@ function getGlobalLogger(): Logger {
  * All existing `createLogger()` proxies pick up the new instance on their next call.
  */
 export function _setLogger(newLogger: Logger): void {
-    (globalThis as any)[LOGGER_KEY] = newLogger;
+    globalStore()[LOGGER_KEY] = newLogger;
 }
 
 // ─── Public factory ───────────────────────────────────────────────────────────
@@ -81,7 +83,7 @@ export function createLogger(module: string): Logger {
                 _child = current.child({ module });
                 _parent = current;
             }
-            const val = (_child as any)[prop];
+            const val = (_child as unknown as Record<string | symbol, unknown>)[prop];
             return typeof val === 'function' ? val.bind(_child) : val;
         },
     });
@@ -91,7 +93,7 @@ export function createLogger(module: string): Logger {
 // picks up the upgraded multistream instance after _setLogger().
 const _defaultProxy = new Proxy({} as Logger, {
     get(_, prop: string | symbol) {
-        const val = (getGlobalLogger() as any)[prop];
+        const val = (getGlobalLogger() as unknown as Record<string | symbol, unknown>)[prop];
         return typeof val === 'function' ? val.bind(getGlobalLogger()) : val;
     },
 });

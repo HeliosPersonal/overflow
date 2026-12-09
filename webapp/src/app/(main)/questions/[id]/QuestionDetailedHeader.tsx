@@ -1,8 +1,8 @@
 import {Question} from "@/lib/types";
-import {Button} from "@heroui/button";
 import Link from "next/link";
 import {fuzzyTimeAgo} from "@/lib/util";
 import DeleteQuestionButton from "@/app/(main)/questions/[id]/DeleteQuestionButton";
+import {Button} from '@/components/ui/Button';
 
 type Props = {
     question: Question;
@@ -20,7 +20,7 @@ export default function QuestionDetailedHeader({question, currentUserId, isAdmin
                     {question.title}
                 </h1>
                 <Link href='/questions/ask' className='shrink-0 self-start'>
-                    <Button color='primary' size='sm'>
+                    <Button size='sm'>
                         Ask Question
                     </Button>
                 </Link>
@@ -49,8 +49,8 @@ export default function QuestionDetailedHeader({question, currentUserId, isAdmin
                             <Link href={`/questions/${question.id}/edit`}>
                                 <Button
                                     size='sm'
-                                    variant='faded'
-                                    color='primary'
+                                    variant='outline'
+                                    className='text-accent border-accent'
                                 >
                                     Edit
                                 </Button>

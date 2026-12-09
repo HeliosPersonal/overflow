@@ -1,10 +1,13 @@
 'use client';
 
 import {useState} from "react";
-import {Button, Chip, Switch, Tooltip} from "@heroui/react";
 import {List, Plus, Pencil, Trash2, RefreshCw} from "lucide-react";
 import type {PlanningPokerRoom, PlanningPokerRoundHistory} from "@/lib/types";
 import {ICON_SM} from "./room-constants";
+import {Chip} from '@heroui/react';
+import {Switch} from '@/components/ui/Switch';
+import {Button} from '@/components/ui/Button';
+import Hint from '@/components/ui/Hint';
 
 // ── Timeline row data ────────────────────────────────────────────────────────
 
@@ -98,13 +101,13 @@ export default function SidebarPanel({room, isModerator, isArchived, hasTasks, a
                     </h3>
                 </div>
                 {isModerator && !isArchived && (
-                    <Tooltip content={hasTasks ? 'Disable task list' : 'Enable task list'}>
+                    <Hint content={hasTasks ? 'Disable task list' : 'Enable task list'}>
                         <div>
                             <Switch size="sm" isSelected={hasTasks} isDisabled={isLoading}
                                 onValueChange={(checked) => checked ? onEnableTasks() : onDisableTasks()}
                                 aria-label="Toggle task list"/>
                         </div>
-                    </Tooltip>
+                    </Hint>
                 )}
             </div>
 
@@ -122,7 +125,7 @@ export default function SidebarPanel({room, isModerator, isArchived, hasTasks, a
 
             {isModerator && !isArchived && hasTasks && (
                 <div className="flex items-center gap-2 px-1">
-                    <Button size="sm" variant="flat" className="flex-1" onPress={onAddTask}
+                    <Button variant="secondary" size="sm" className="flex-1" onPress={onAddTask}
                             isLoading={isLoading} startContent={<Plus className="h-4 w-4"/>}>Add Task</Button>
                 </div>
             )}
@@ -187,31 +190,31 @@ function TaskRow({row, hasTasks, isModerator, isArchived, isEditing, isExpanded,
                 )}
 
                 {row.isCurrent && !isEditing && (
-                    <Chip size="sm" variant="flat" color="primary" className="text-[10px] h-5 shrink-0">Now</Chip>
+                    <Chip size="sm" variant="soft" color="accent" className="text-[10px] h-5 shrink-0">Now</Chip>
                 )}
 
                 {!isEditing && (
                     <div className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shrink-0">
                         {row.isDone && isModerator && !isArchived && (
-                            <Tooltip content="Re-estimate">
+                            <Hint content="Re-estimate">
                                 <button type="button" onClick={e => { e.stopPropagation(); onRevoteTask(row.roundNum); }}
                                         className="p-0.5 text-foreground-400 hover:text-warning">
                                     <RefreshCw className={ICON_SM}/></button>
-                            </Tooltip>
+                            </Hint>
                         )}
                         {canEdit && (
-                            <Tooltip content="Rename">
+                            <Hint content="Rename">
                                 <button type="button" onClick={e => { e.stopPropagation(); onStartEdit(row.taskIndex!, row.label); }}
                                         className="p-0.5 text-foreground-400 hover:text-primary">
                                     <Pencil className={ICON_SM}/></button>
-                            </Tooltip>
+                            </Hint>
                         )}
                         {canDelete && (
-                            <Tooltip content="Delete task">
+                            <Hint content="Delete task">
                                 <button type="button" onClick={e => { e.stopPropagation(); onDeleteTask(row.taskIndex!); }}
                                         className="p-0.5 text-foreground-400 hover:text-danger">
                                     <Trash2 className={ICON_SM}/></button>
-                            </Tooltip>
+                            </Hint>
                         )}
                     </div>
                 )}

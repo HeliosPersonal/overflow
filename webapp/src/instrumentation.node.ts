@@ -100,13 +100,13 @@ async function initializeOpenTelemetry(): Promise<void> {
                 url: `${endpoint}/v1/traces`,
                 headers,
             }),
-            metricReader: new PeriodicExportingMetricReader({
+            metricReaders: [new PeriodicExportingMetricReader({
                 exporter: new OTLPMetricExporter({
                     url: `${endpoint}/v1/metrics`,
                     headers,
                 }),
                 exportIntervalMillis: 60_000,
-            }),
+            })],
             instrumentations: [
                 getNodeAutoInstrumentations({
                     // Next.js 16 + Node.js 20: instrumentation packages that patch the global

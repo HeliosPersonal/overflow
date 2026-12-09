@@ -2,11 +2,11 @@
 
 import {GraduationCap, Dices} from "@/components/animated-icons";
 import {ChevronsRight, ChevronsLeft} from "lucide-react";
-import {Tooltip} from "@heroui/react";
 import {usePathname} from "next/navigation";
 import Link from "next/link";
-import {useEffect, useState} from "react";
+import {useMounted} from "@/lib/hooks/useMounted";
 import SupportMeButton from "@/components/SupportMeButton";
+import Hint from '@/components/ui/Hint';
 
 export default function SideMenu({ collapsed = false, onToggle, mobile = false }: {
     collapsed?: boolean;
@@ -16,10 +16,7 @@ export default function SideMenu({ collapsed = false, onToggle, mobile = false }
     const pathname = usePathname();
     // Defer active-state computation to the client to avoid SSR/hydration mismatch.
     // Server always renders all links as inactive; client updates after mount.
-    const [activePath, setActivePath] = useState('');
-    useEffect(() => {
-        setActivePath(pathname);
-    }, [pathname]);
+    const activePath = useMounted() ? pathname : '';
 
     const navLinks = [
         {key: 'poker', icon: Dices, text: 'Planning Poker', href: '/'},
@@ -81,9 +78,9 @@ export default function SideMenu({ collapsed = false, onToggle, mobile = false }
 
                     if (collapsed) {
                         return (
-                            <Tooltip key={key} content={text} placement="right">
+                            <Hint key={key} content={text} placement="right">
                                 {linkContent}
-                            </Tooltip>
+                            </Hint>
                         );
                     }
                     return linkContent;
@@ -98,7 +95,7 @@ export default function SideMenu({ collapsed = false, onToggle, mobile = false }
             {/* Toggle button */}
             {onToggle && (
                 collapsed ? (
-                    <Tooltip content="Expand" placement="right">
+                    <Hint content="Expand" placement="right">
                         <button
                             onClick={onToggle}
                             className="flex items-center justify-center rounded-xl px-3 py-2 text-foreground-400
@@ -106,7 +103,7 @@ export default function SideMenu({ collapsed = false, onToggle, mobile = false }
                         >
                             <ChevronsRight className="h-5 w-5"/>
                         </button>
-                    </Tooltip>
+                    </Hint>
                 ) : (
                     <button
                         onClick={onToggle}

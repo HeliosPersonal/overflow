@@ -1,10 +1,6 @@
 'use client';
 
 import {useTagStore} from "@/lib/hooks/useTagStore";
-import {Form} from "@heroui/form";
-import {Input} from "@heroui/input";
-import {Select, SelectItem} from "@heroui/select";
-import {Button} from "@heroui/button";
 import {Controller, useForm} from "react-hook-form";
 import {questionSchema, QuestionSchema} from "@/lib/schemas/questionSchema";
 import {zodResolver} from "@hookform/resolvers/zod";
@@ -15,6 +11,10 @@ import {handleError} from "@/lib/util";
 import {Question} from "@/lib/types";
 import {useEffect, useTransition} from "react";
 import dynamic from "next/dynamic";
+import {Form} from '@heroui/react';
+import {SelectField} from '@/components/ui/SelectField';
+import {Button} from '@/components/ui/Button';
+import {TextInput} from '@/components/ui/Field';
 
 const RichTextEditor = dynamic(() => import('@/components/rte/RichTextEditor'), {ssr: false});
 
@@ -62,12 +62,11 @@ export default function QuestionForm({questionToUpdate}: Props) {
         <Form onSubmit={handleSubmit(onSubmit)} className='flex flex-col gap-3 p-6 shadow-xl bg-content1'>
             <div className='flex flex-col gap-3 w-full'>
                 <h2>Title</h2>
-                <Input
+                <TextInput
                     {...register('title')}
                     type='text'
                     className='w-full'
                     label='Be specific and imagine you are asking a question to another person'
-                    labelPlacement='outside-top'
                     placeholder='e.g how would you truncate text in tailwind'
                     isInvalid={!!errors.title}
                     errorMessage={errors.title?.message}
@@ -108,21 +107,17 @@ export default function QuestionForm({questionToUpdate}: Props) {
                     name='tags'
                     control={control}
                     render={({field, fieldState}) => (
-                        <Select
+                        <SelectField
                             className='w-full'
                             label='Select 1-5 tags'
                             selectionMode='multiple'
-                            isClearable
-                            disallowEmptySelection
-                            items={tags}
+                            options={tags.map(tag => ({id: tag.id, label: tag.name}))}
                             onBlur={field.onBlur}
-                            selectedKeys={field.value ?? []}
-                            onSelectionChange={(keys) => field.onChange(Array.from(keys))}
+                            value={field.value ?? []}
+                            onChange={field.onChange}
                             isInvalid={fieldState.invalid}
                             errorMessage={fieldState.error?.message}
-                        >
-                            {(tag) => <SelectItem key={tag.id}>{tag.name}</SelectItem>}
-                        </Select>
+                        />
                     )}
 
                 />}
@@ -133,7 +128,6 @@ export default function QuestionForm({questionToUpdate}: Props) {
                 isLoading={isSubmitting || pending}
                 isDisabled={!isValid || pending}
                 type='submit'
-                color='primary'
                 className='w-fit'>{questionToUpdate ? 'Update' : 'Post'} your question</Button>
         </Form>
     );

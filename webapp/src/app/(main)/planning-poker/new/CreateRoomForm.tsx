@@ -1,15 +1,20 @@
 'use client';
 
 import {useState} from "react";
-import {Button, Divider, Input, Switch, Tooltip, addToast} from "@heroui/react";
 import {ArrowLeft, List} from "lucide-react";
 import {Dices} from "@/components/animated-icons";
-import {Textarea} from "@heroui/input";
 import {createGuestAndSignIn} from "@/lib/auth/create-guest";
 import {useRouter} from "next/navigation";
 import {generateRoomName} from "@/lib/room-name-generator";
 import AvatarPicker from "@/components/AvatarPicker";
 import {AVATAR_EYES, AVATAR_MOUTH} from "@/lib/avatar";
+import AvatarImage from "@/components/AvatarImage";
+import {addToast} from '@/lib/toast';
+import {Separator} from '@heroui/react';
+import {Switch} from '@/components/ui/Switch';
+import {Button} from '@/components/ui/Button';
+import {TextInput, TextAreaField} from '@/components/ui/Field';
+import Hint from '@/components/ui/Hint';
 
 export default function CreateRoomForm({isAuthenticated}: { isAuthenticated: boolean }) {
     const router = useRouter();
@@ -66,6 +71,8 @@ export default function CreateRoomForm({isAuthenticated}: { isAuthenticated: boo
             if (!isAuthenticated) {
                 // Guest just signed in — hard navigate so server components
                 // (TopNav layout) re-render with the new authenticated session
+                // Intentional full-page navigation (see comment above)
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                 window.location.href = `/planning-poker/${room.roomId}`;
             } else {
                 // Already authenticated — smooth SPA navigation
@@ -107,8 +114,7 @@ export default function CreateRoomForm({isAuthenticated}: { isAuthenticated: boo
                                 <label className="text-sm font-semibold uppercase tracking-wide text-foreground-400 mb-2 block">
                                     Your name
                                 </label>
-                                <Input
-                                    size="lg"
+                                <TextInput
                                     placeholder="e.g. Bob"
                                     value={guestName}
                                     onValueChange={setGuestName}
@@ -124,7 +130,7 @@ export default function CreateRoomForm({isAuthenticated}: { isAuthenticated: boo
                                     {({avatarSrc, onOpen}) => (
                                         <div className="flex flex-col items-center gap-2">
                                             <button type="button" onClick={onOpen} className="group relative">
-                                                <img src={avatarSrc} alt="Avatar"
+                                                <AvatarImage src={avatarSrc} alt="Avatar"
                                                      className="h-20 w-20 rounded-full border-2 border-foreground-200 group-hover:border-primary transition-all"/>
                                                 <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity text-white text-sm font-medium">
                                                     Edit
@@ -138,11 +144,10 @@ export default function CreateRoomForm({isAuthenticated}: { isAuthenticated: boo
                                     )}
                                 </AvatarPicker>
                             </div>
-                            <Divider />
+                            <Separator />
                         </>
                     )}
-                    <Input
-                        size="lg"
+                    <TextInput
                         label="Room name"
                         placeholder="e.g. Sprint 42 estimation"
                         value={title}
@@ -158,7 +163,7 @@ export default function CreateRoomForm({isAuthenticated}: { isAuthenticated: boo
                             </span>
                         }
                         endContent={
-                            <Tooltip content="Generate a funny name" placement="top">
+                            <Hint content="Generate a funny name" placement="top">
                                 <button
                                     type="button"
                                     onClick={rollName}
@@ -167,7 +172,7 @@ export default function CreateRoomForm({isAuthenticated}: { isAuthenticated: boo
                                 >
                                     <Dices size={28} />
                                 </button>
-                            </Tooltip>
+                            </Hint>
                         }
                     />
                     <div>
@@ -211,12 +216,11 @@ export default function CreateRoomForm({isAuthenticated}: { isAuthenticated: boo
                         </div>
                         {hasTaskList && (
                             <div className="flex flex-col gap-2">
-                                <Textarea
+                                <TextAreaField
                                     placeholder={"Login page\nDashboard redesign\nAPI integration\nUser profile"}
                                     value={taskListText}
                                     onValueChange={setTaskListText}
-                                    minRows={4}
-                                    maxRows={12}
+                                    rows={4}
                                     description={(() => {
                                         const count = taskListText.split('\n').map(t => t.trim()).filter(Boolean).length;
                                         return `${count} task${count !== 1 ? 's' : ''} · One task per line. Each task becomes a voting round.`;
@@ -226,7 +230,6 @@ export default function CreateRoomForm({isAuthenticated}: { isAuthenticated: boo
                         )}
                     </div>
                     <Button
-                        color="primary"
                         size="lg"
                         isLoading={creating}
                         onPress={handleCreate}

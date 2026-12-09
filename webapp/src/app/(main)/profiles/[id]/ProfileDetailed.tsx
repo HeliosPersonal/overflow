@@ -1,11 +1,8 @@
 "use client";
 
 import { Profile } from "@/lib/types";
-import { Button } from "@heroui/button";
 import { useState, useTransition } from "react";
 import EditProfileForm from "@/app/(main)/profiles/[id]/EditProfileForm";
-import { Divider } from "@heroui/divider";
-import { Snippet } from "@heroui/snippet";
 import { Session } from "next-auth";
 import UpgradeAccountForm from "@/app/(main)/profiles/[id]/UpgradeAccountForm";
 import DiceBearAvatar from "@/components/DiceBearAvatar";
@@ -13,6 +10,10 @@ import AvatarPicker from "@/components/AvatarPicker";
 import { editProfile } from "@/lib/actions/profile-actions";
 import { handleError, successToast } from "@/lib/util";
 import { useRouter } from "next/navigation";
+import AvatarImage from "@/components/AvatarImage";
+import {Separator} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import Snippet from '@/components/ui/Snippet';
 
 type Props = {
   profile: Profile;
@@ -52,7 +53,7 @@ export default function ProfileDetailed({
     <div className="flex flex-col gap-4 pt-4">
       {/* Upgrade banner for anonymous users */}
       {currentUserProfile && isAnonymous && (
-        <UpgradeAccountForm userId={profile.userId} />
+        <UpgradeAccountForm />
       )}
 
       {/* Profile card */}
@@ -72,7 +73,7 @@ export default function ProfileDetailed({
                     disabled={avatarSaving}
                     className="group relative shrink-0"
                   >
-                    <img
+                    <AvatarImage
                       src={avatarSrc}
                       alt="Avatar"
                       className="h-16 w-16 rounded-full border-2 border-primary/40 group-hover:border-primary transition-all"
@@ -95,12 +96,12 @@ export default function ProfileDetailed({
             <span className="text-xl sm:text-2xl font-bold break-words">{profile.displayName}</span>
           </div>
           {currentUserProfile && (
-            <Button onPress={() => setEditMode((prev) => !prev)} variant="bordered" size="sm" className="shrink-0 self-start sm:self-auto">
+            <Button variant="outline" onPress={() => setEditMode((prev) => !prev)} size="sm" className="shrink-0 self-start sm:self-auto">
               {editMode ? "Cancel" : "Edit profile"}
             </Button>
           )}
         </div>
-        <Divider />
+        <Separator />
         <div className="px-4 sm:px-5 py-4 sm:py-5">
           {editMode ? (
             <EditProfileForm profile={profile} setEditMode={setEditMode} />
@@ -110,7 +111,7 @@ export default function ProfileDetailed({
             </p>
           )}
         </div>
-        <Divider />
+        <Separator />
         <div className="px-5 py-4 text-foreground-500 font-semibold">
           Reputation score:{" "}
           <span className="text-foreground-800">{profile.reputation}</span>
@@ -121,17 +122,9 @@ export default function ProfileDetailed({
       {currentUserProfile && session && (
         <div className="bg-content2 border border-content3 shadow-raise-sm rounded-2xl">
           <div className="px-5 pt-5 pb-4 text-xl font-semibold">Session</div>
-          <Divider />
+          <Separator />
           <div className="px-5 py-4">
-            <Snippet
-              symbol=""
-              classNames={{
-                base: "w-full",
-                pre: "text-wrap whitespace-pre-wrap break-all",
-              }}
-            >
-              {JSON.stringify(session, null, 2)}
-            </Snippet>
+            <Snippet>{JSON.stringify(session, null, 2)}</Snippet>
           </div>
         </div>
       )}

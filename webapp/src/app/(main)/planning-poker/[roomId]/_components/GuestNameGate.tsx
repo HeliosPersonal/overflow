@@ -1,9 +1,12 @@
 'use client';
 
-import {Button, Divider, Input} from "@heroui/react";
 import AvatarPicker from "@/components/AvatarPicker";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 import {FULL_PAGE_CENTER, SECTION_LABEL} from "./room-constants";
+import AvatarImage from "@/components/AvatarImage";
+import {Separator} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import {TextInput} from '@/components/ui/Field';
 
 export default function GuestNameGate({roomId, guestName, onGuestNameChange, avatarJson, onAvatarChange, joinLoading, onJoin, onNavigateToLogin}: {
     roomId: string;
@@ -23,14 +26,14 @@ export default function GuestNameGate({roomId, guestName, onGuestNameChange, ava
                         <h2 className="text-xl font-semibold">Set up your profile</h2>
                         <p className="text-sm text-foreground-500 mt-1">Choose a name and avatar to join this room.</p>
                     </div>
-                    <Divider/>
+                    <Separator/>
 
                     <div className="px-6 py-5">
                         <label className={`${SECTION_LABEL} mb-2 block`}>Display name</label>
-                        <Input placeholder="Jane" value={guestName} onValueChange={onGuestNameChange} autoFocus
-                               size="lg" onKeyDown={(e) => e.key === 'Enter' && onJoin()}/>
+                        <TextInput aria-label="Display name" placeholder="Jane" value={guestName} onValueChange={onGuestNameChange} autoFocus
+                               onKeyDown={(e) => e.key === 'Enter' && onJoin()}/>
                     </div>
-                    <Divider/>
+                    <Separator/>
 
                     <div className="px-6 py-5">
                         <label className={`${SECTION_LABEL} mb-3 block`}>Your avatar</label>
@@ -38,7 +41,7 @@ export default function GuestNameGate({roomId, guestName, onGuestNameChange, ava
                             {({avatarSrc, onOpen}) => (
                                 <div className="flex flex-col items-center gap-2">
                                     <button type="button" onClick={onOpen} className="group relative">
-                                        <img src={avatarSrc} alt="Avatar"
+                                        <AvatarImage src={avatarSrc} alt="Avatar"
                                              className="h-20 w-20 rounded-full border-2 border-foreground-200 group-hover:border-primary transition-all"/>
                                         <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity text-white text-xs font-medium">
                                             Edit
@@ -50,19 +53,19 @@ export default function GuestNameGate({roomId, guestName, onGuestNameChange, ava
                             )}
                         </AvatarPicker>
                     </div>
-                    <Divider/>
+                    <Separator/>
 
                     <div className="px-6 py-5 flex flex-col gap-3">
-                        <Button color="primary" size="lg" isLoading={joinLoading} onPress={onJoin}
+                        <Button size="lg" isLoading={joinLoading} onPress={onJoin}
                                 isDisabled={!guestName.trim()} className="w-full font-semibold">Join Room</Button>
                         <div className="flex items-center gap-3 my-1">
-                            <Divider className="flex-1"/>
+                            <Separator className="flex-1"/>
                             <span className="text-xs text-foreground-400">or sign in</span>
-                            <Divider className="flex-1"/>
+                            <Separator className="flex-1"/>
                         </div>
                         <GoogleSignInButton callbackUrl={`/planning-poker/${roomId}`}
                                             label="Continue with Google"/>
-                        <Button variant="flat" className="w-full bg-content3" onPress={onNavigateToLogin}>
+                        <Button variant="secondary" className="w-full bg-content3" onPress={onNavigateToLogin}>
                             Sign In with Email
                         </Button>
                     </div>

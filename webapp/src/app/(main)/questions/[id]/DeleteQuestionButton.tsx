@@ -1,10 +1,10 @@
 'use client';
 
-import {Button} from "@heroui/button";
 import {useTransition} from "react";
 import {useRouter} from "next/navigation";
 import {deleteQuestion} from "@/lib/actions/question-actions";
 import {handleError} from "@/lib/util";
+import {Button} from '@/components/ui/Button';
 
 type Props = {
     questionId: string;
@@ -26,8 +26,8 @@ export default function DeleteQuestionButton({ questionId, size = 'sm' }: Props)
     return (
         <Button
             size={size}
-            variant='faded'
-            color='danger'
+            variant='outline'
+            className='text-danger border-danger'
             isLoading={pending}
             onPress={handleDelete}
         >

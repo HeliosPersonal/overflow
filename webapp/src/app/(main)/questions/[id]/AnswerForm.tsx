@@ -6,9 +6,9 @@ import {answerSchema, AnswerSchema} from "@/lib/schemas/answerSchema";
 import {zodResolver} from "@hookform/resolvers/zod";
 import {editAnswer, postAnswer} from "@/lib/actions/question-actions";
 import {handleError} from "@/lib/util";
-import {Button} from "@heroui/button";
 import {useAnswerStore} from "@/lib/hooks/useAnswerStore";
 import dynamic from "next/dynamic";
+import {Button} from '@/components/ui/Button';
 
 const RichTextEditor = dynamic(() => import('@/components/rte/RichTextEditor'), {ssr: false});
 
@@ -69,13 +69,13 @@ export default function AnswerForm({questionId}: Props) {
                     <Button
                         isDisabled={!formState.isValid || pending}
                         isLoading={pending}
-                        color='primary'
                         className='w-fit'
                         type='submit'
                     >
                         {editableAnswer ? 'Update' : 'Post'} your answer
                     </Button>
                     <Button
+                        variant="secondary"
                         isDisabled={!editableAnswer}
                         onPress={() => {
                             clearAnswer();

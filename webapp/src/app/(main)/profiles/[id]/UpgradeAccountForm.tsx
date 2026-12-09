@@ -1,18 +1,14 @@
 'use client';
 
 import {useState} from "react";
-import {Input} from "@heroui/input";
-import {Button} from "@heroui/button";
-import {Divider} from "@heroui/divider";
-import {addToast} from "@heroui/react";
 import {signOut} from "next-auth/react";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
+import {addToast} from '@/lib/toast';
+import {Separator} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import {TextInput} from '@/components/ui/Field';
 
-type Props = {
-    userId: string;
-}
-
-export default function UpgradeAccountForm({userId}: Props) {
+export default function UpgradeAccountForm() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -104,7 +100,7 @@ export default function UpgradeAccountForm({userId}: Props) {
             <h2 className="text-xl font-semibold flex items-center gap-2">
                 🎉 Complete Your Registration
             </h2>
-            <Divider/>
+            <Separator/>
             <p className="text-sm text-foreground-500">
                 You&apos;re using a guest account. Add an email and password to keep your
                 account permanently, or sign in with Google.
@@ -115,19 +111,19 @@ export default function UpgradeAccountForm({userId}: Props) {
             </p>
             <GoogleSignInButton/>
             <div className="flex items-center gap-3">
-                <Divider className="flex-1"/>
+                <Separator className="flex-1"/>
                 <span className="text-sm text-foreground-400">or</span>
-                <Divider className="flex-1"/>
+                <Separator className="flex-1"/>
             </div>
             <div className="flex gap-3">
-                <Input label="First name" placeholder="John" value={firstName} onValueChange={setFirstName}/>
-                <Input label="Last name" placeholder="Doe" value={lastName} onValueChange={setLastName}/>
+                <TextInput label="First name" placeholder="John" value={firstName} onValueChange={setFirstName}/>
+                <TextInput label="Last name" placeholder="Doe" value={lastName} onValueChange={setLastName}/>
             </div>
-            <Input label="Email" placeholder="you@example.com" type="email" value={email} onValueChange={setEmail} isRequired/>
-            <Input label="Password" placeholder="At least 8 characters" type="password" value={password} onValueChange={setPassword} isRequired/>
-            <Input label="Confirm password" type="password" value={confirmPassword} onValueChange={setConfirmPassword} isRequired/>
+            <TextInput label="Email" placeholder="you@example.com" type="email" value={email} onValueChange={setEmail} isRequired/>
+            <TextInput label="Password" placeholder="At least 8 characters" type="password" value={password} onValueChange={setPassword} isRequired/>
+            <TextInput label="Confirm password" type="password" value={confirmPassword} onValueChange={setConfirmPassword} isRequired/>
             {error && <p className="text-sm text-danger">{error}</p>}
-            <Button color="primary" className="w-full" isLoading={loading}
+            <Button className="w-full" isLoading={loading}
                 isDisabled={!email.trim() || !password} onPress={handleUpgrade}>
                 Complete Registration
             </Button>

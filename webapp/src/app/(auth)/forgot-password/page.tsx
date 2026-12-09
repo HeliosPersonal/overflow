@@ -1,12 +1,12 @@
 ﻿'use client';
 
-import { Card, CardBody, CardHeader } from '@heroui/card';
-import { Button } from '@heroui/button';
-import { Input } from '@heroui/input';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Layers } from '@/components/animated-icons';
 import { createClientLogger } from '@/lib/client-logger';
+import {Card} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import {TextInput} from '@/components/ui/Field';
 
 const log = createClientLogger('ForgotPasswordPage');
 
@@ -58,7 +58,7 @@ export default function ForgotPasswordPage() {
                     </div>
 
                     <Card className="w-full">
-                        <CardBody className="px-6 py-8 text-center">
+                        <Card.Content className="px-6 py-8 text-center">
                             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-100">
                                 <svg
                                     className="h-6 w-6 text-primary"
@@ -77,11 +77,11 @@ export default function ForgotPasswordPage() {
                                 If an account exists for {email}, you will receive a password reset link shortly.
                             </p>
                             <Link href="/login">
-                                <Button color="primary" className="w-full">
+                                <Button className="w-full">
                                     Back to login
                                 </Button>
                             </Link>
-                        </CardBody>
+                        </Card.Content>
                     </Card>
                 </div>
             </div>
@@ -99,13 +99,13 @@ export default function ForgotPasswordPage() {
                 </div>
 
                 <Card className="w-full">
-                    <CardHeader className="flex flex-col gap-1 px-6 pt-6">
+                    <Card.Header className="flex flex-col gap-1 px-6 pt-6">
                         <h2>Reset your password</h2>
                         <p className="text-sm text-default-500">
                             Enter your email address and we&apos;ll send you a link to reset your password
                         </p>
-                    </CardHeader>
-                    <CardBody className="px-6 pb-6">
+                    </Card.Header>
+                    <Card.Content className="px-6 pb-6">
                         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                             {error && (
                                 <div className="rounded-lg bg-danger-50 p-3 text-sm text-danger">
@@ -113,20 +113,18 @@ export default function ForgotPasswordPage() {
                                 </div>
                             )}
 
-                            <Input
+                            <TextInput
                                 type="email"
                                 label="Email"
                                 placeholder="Enter your email"
-                                variant="bordered"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
                                 isDisabled={isLoading}
-                                required
+                                isRequired
                             />
 
                             <Button
                                 type="submit"
-                                color="primary"
                                 className="w-full"
                                 isLoading={isLoading}
                             >
@@ -143,7 +141,7 @@ export default function ForgotPasswordPage() {
                                 </Link>
                             </div>
                         </form>
-                    </CardBody>
+                    </Card.Content>
                 </Card>
             </div>
         </div>

@@ -1,7 +1,7 @@
 import {Question} from "@/lib/types";
-import {Chip} from "@heroui/chip";
 import Link from "next/link";
 import AuthorBadge from "@/components/AuthorBadge";
+import {Chip} from '@heroui/react';
 
 type Props = {
     question: Question
@@ -14,7 +14,7 @@ export default function QuestionFooter({question}: Props) {
                 <div className='flex flex-wrap gap-1.5 sm:gap-2'>
                     {question.tagSlugs.map(tag => (
                         <Link href={`/questions?tag=${tag}`} key={tag}>
-                            <Chip variant='flat' size='sm' className='bg-content3 text-foreground-600 hover:bg-content4 transition-colors'>
+                            <Chip variant="soft" size='sm' className='bg-content3 text-foreground-600 hover:bg-content4 transition-colors'>
                                 {tag}
                             </Chip>
                         </Link>

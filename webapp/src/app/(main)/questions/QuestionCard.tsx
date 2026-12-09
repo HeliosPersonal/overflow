@@ -1,11 +1,11 @@
 import {Question} from "@/lib/types";
 import Link from "next/link";
-import {Chip} from "@heroui/chip";
 import DiceBearAvatar from "@/components/DiceBearAvatar";
 import clsx from "clsx";
 import {Check, ThumbsUp, Eye} from "lucide-react";
 import {htmlToExcerpt, timeAgo} from "@/lib/util";
 import DeleteQuestionButton from "@/app/(main)/questions/[id]/DeleteQuestionButton";
+import {Chip} from '@heroui/react';
 
 type Props = {
     question: Question;
@@ -51,7 +51,7 @@ export default function QuestionCard({question, isAdmin}: Props) {
                             <div className='flex flex-wrap gap-1.5 sm:gap-2'>
                                 {question.tagSlugs.map(slug => (
                                     <Link href={`/questions?tag=${slug}`} key={slug}>
-                                        <Chip variant='flat' size='sm' className='bg-content3 text-foreground-600 hover:bg-content4 transition-colors'>
+                                        <Chip variant="soft" size='sm' className='bg-content3 text-foreground-600 hover:bg-content4 transition-colors'>
                                             {slug}
                                         </Chip>
                                     </Link>

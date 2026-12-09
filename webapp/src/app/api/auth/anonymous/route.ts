@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
         const kc = new KeycloakAdminClient();
         await kc.authenticate();
 
-        const userId = await kc.createUser({
+        await kc.createUser({
             username: placeholderEmail,
             email: placeholderEmail,
             firstName: trimmedName,

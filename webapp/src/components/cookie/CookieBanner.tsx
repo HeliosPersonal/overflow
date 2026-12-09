@@ -1,7 +1,7 @@
 'use client';
 
 import { useCookieConsentStore } from '@/lib/hooks/useCookieConsentStore';
-import { useEffect, useState } from 'react';
+import { useMounted } from '@/lib/hooks/useMounted';
 import CookiePreferencesModal from './CookiePreferencesModal';
 
 export default function CookieBanner() {
@@ -9,8 +9,7 @@ export default function CookieBanner() {
         useCookieConsentStore();
 
     // Avoid hydration mismatch — store is rehydrated from localStorage on mount
-    const [mounted, setMounted] = useState(false);
-    useEffect(() => setMounted(true), []);
+    const mounted = useMounted();
 
     if (!mounted) return null;
 

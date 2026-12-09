@@ -1,11 +1,11 @@
 'use client';
 
-import {Button} from "@heroui/button";
 import {ArrowDown, ArrowUp, Check} from "lucide-react";
 import {Answer, Question, Vote} from "@/lib/types";
 import {useState, useTransition} from "react";
 import {acceptAnswer, addVote} from "@/lib/actions/question-actions";
 import {handleError, successToast} from "@/lib/util";
+import {Button} from '@/components/ui/Button';
 
 type Props = {
     target: Question | Answer
@@ -61,8 +61,8 @@ export default function VotingButtons({target, currentUserId, askerId}: Props) {
     return (
         <div className='shrink-0 flex flex-col gap-3 items-center justify-start mt-4'>
             <Button
+                variant="ghost"
                 isIconOnly
-                variant='light'
                 isLoading={pending && targetBtn?.type === 'up' && targetBtn.id === target.id}
                 isDisabled={!canVote}
                 onPress={() => handleAddVote(1)}
@@ -71,8 +71,8 @@ export default function VotingButtons({target, currentUserId, askerId}: Props) {
             </Button>
             <span className='text-xl font-semibold'>{target.votes}</span>
             <Button
+                variant="ghost"
                 isIconOnly
-                variant='light'
                 isLoading={pending && targetBtn?.type === 'down' && targetBtn.id === target.id}
                 isDisabled={!canVote}
                 onPress={() => handleAddVote(-1)}
@@ -81,8 +81,8 @@ export default function VotingButtons({target, currentUserId, askerId}: Props) {
             </Button>
             {isAnswer && (
                 <Button
+                    variant="ghost"
                     isIconOnly
-                    variant='light'
                     className='disabled:opacity-100'
                     isDisabled={target.accepted || askerId !== currentUserId}
                     isLoading={pending && !targetBtn}

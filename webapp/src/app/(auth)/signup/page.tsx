@@ -2,9 +2,6 @@
 
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Button } from '@heroui/button';
-import { Input } from '@heroui/input';
-import { Card, CardBody, CardHeader } from '@heroui/card';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { signupSchema, type SignupFormData } from '@/lib/validators/auth';
@@ -12,6 +9,9 @@ import Link from 'next/link';
 import { Layers } from '@/components/animated-icons';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import { createClientLogger } from '@/lib/client-logger';
+import {Card} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import {TextInput} from '@/components/ui/Field';
 
 const log = createClientLogger('SignupPage');
 
@@ -81,7 +81,7 @@ export default function SignupPage() {
                     </div>
 
                     <Card className="w-full">
-                        <CardBody className="px-6 py-8 text-center">
+                        <Card.Content className="px-6 py-8 text-center">
                         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-100">
                             <svg
                                 className="h-6 w-6 text-success"
@@ -103,7 +103,7 @@ export default function SignupPage() {
                         <p className="mt-3 text-xs text-default-400">
                             Redirecting to login page...
                         </p>
-                        </CardBody>
+                        </Card.Content>
                     </Card>
                 </div>
             </div>
@@ -122,13 +122,13 @@ export default function SignupPage() {
                 </div>
 
                 <Card className="w-full">
-                    <CardHeader className="flex flex-col gap-1 px-6 pt-6">
+                    <Card.Header className="flex flex-col gap-1 px-6 pt-6">
                         <h2>Create an account</h2>
                         <p className="text-sm text-default-500">
                             Join our community and start asking questions
                         </p>
-                    </CardHeader>
-                    <CardBody className="px-6 pb-6">
+                    </Card.Header>
+                    <Card.Content className="px-6 pb-6">
                     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
                         {error && (
                             <div className="rounded-lg bg-danger-50 p-3 text-sm text-danger">
@@ -136,12 +136,11 @@ export default function SignupPage() {
                             </div>
                         )}
 
-                        <Input
+                        <TextInput
                             {...register('email')}
                             type="email"
                             label="Email"
                             placeholder="Enter your email"
-                            variant="bordered"
                             isInvalid={!!errors.email}
                             errorMessage={errors.email?.message}
                             autoComplete="email"
@@ -149,24 +148,22 @@ export default function SignupPage() {
                         />
 
                         <div className="grid grid-cols-2 gap-4">
-                            <Input
+                            <TextInput
                                 {...register('firstName')}
                                 type="text"
                                 label="First Name"
                                 placeholder="First name"
-                                variant="bordered"
                                 isInvalid={!!errors.firstName}
                                 errorMessage={errors.firstName?.message}
                                 autoComplete="given-name"
                                 isDisabled={isLoading}
                             />
 
-                            <Input
+                            <TextInput
                                 {...register('lastName')}
                                 type="text"
                                 label="Last Name"
                                 placeholder="Last name"
-                                variant="bordered"
                                 isInvalid={!!errors.lastName}
                                 errorMessage={errors.lastName?.message}
                                 autoComplete="family-name"
@@ -174,24 +171,22 @@ export default function SignupPage() {
                             />
                         </div>
 
-                        <Input
+                        <TextInput
                             {...register('password')}
                             type="password"
                             label="Password"
                             placeholder="Create a password"
-                            variant="bordered"
                             isInvalid={!!errors.password}
                             errorMessage={errors.password?.message}
                             autoComplete="new-password"
                             isDisabled={isLoading}
                         />
 
-                        <Input
+                        <TextInput
                             {...register('confirmPassword')}
                             type="password"
                             label="Confirm Password"
                             placeholder="Confirm your password"
-                            variant="bordered"
                             isInvalid={!!errors.confirmPassword}
                             errorMessage={errors.confirmPassword?.message}
                             autoComplete="new-password"
@@ -200,7 +195,6 @@ export default function SignupPage() {
 
                         <Button
                             type="submit"
-                            color="primary"
                             isLoading={isLoading}
                             className="w-full"
                         >
@@ -233,7 +227,7 @@ export default function SignupPage() {
                             </Link>
                         </div>
                     </form>
-                </CardBody>
+                </Card.Content>
             </Card>
             </div>
         </div>

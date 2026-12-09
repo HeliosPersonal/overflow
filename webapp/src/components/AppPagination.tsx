@@ -1,8 +1,8 @@
 'use client';
 
 import {useRouter, useSearchParams} from "next/navigation";
-import {Button} from "@heroui/button";
-import {Pagination} from "@heroui/pagination";
+import {Pagination} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
 
 type Props = {
     totalCount: number;
@@ -10,6 +10,20 @@ type Props = {
 
 const PAGE_SIZES = [5, 10, 20];
 const DEFAULT_PAGE_SIZE = 5;
+
+/** Page numbers to render: always first/last, a window around the current page, ellipses elsewhere. */
+function getPageItems(current: number, total: number): (number | 'ellipsis-start' | 'ellipsis-end')[] {
+    if (total <= 7) return Array.from({length: total}, (_, i) => i + 1);
+    const pages = new Set([1, total, current - 1, current, current + 1]);
+    const sorted = [...pages].filter(p => p >= 1 && p <= total).sort((a, b) => a - b);
+    const items: (number | 'ellipsis-start' | 'ellipsis-end')[] = [];
+    sorted.forEach((p, i) => {
+        const prev = sorted[i - 1];
+        if (prev !== undefined && p - prev > 1) items.push(i === 1 ? 'ellipsis-start' : 'ellipsis-end');
+        items.push(p);
+    });
+    return items;
+}
 
 export default function AppPagination({totalCount}: Props) {
     const router = useRouter();
@@ -35,7 +49,7 @@ export default function AppPagination({totalCount}: Props) {
                         <Button
                             key={size}
                             type='button'
-                            variant={size === pageSize ? 'flat' : 'light'}
+                            variant={size === pageSize ? 'secondary' : 'ghost'}
                             className={size === pageSize ? 'bg-content3 text-foreground-800' : 'text-foreground-500'}
                             isIconOnly
                             size='sm'
@@ -50,16 +64,32 @@ export default function AppPagination({totalCount}: Props) {
                 <span className='text-xs sm:text-sm text-default-500'>
                     Page {currentPage} of {totalPages}
                 </span>
-                <Pagination
-                    total={totalPages}
-                    onChange={(page) => updateURL(page, pageSize)}
-                    page={currentPage}
-                    size='sm'
-                    className='cursor-pointer'
-                    classNames={{
-                        cursor: 'bg-default-200 text-default-800 shadow-none',
-                    }}
-                />
+                <Pagination size='sm'>
+                    <Pagination.Content>
+                        <Pagination.Item>
+                            <Pagination.Previous isDisabled={currentPage === 1} onPress={() => updateURL(currentPage - 1, pageSize)}>
+                                <Pagination.PreviousIcon />
+                            </Pagination.Previous>
+                        </Pagination.Item>
+                        {getPageItems(currentPage, totalPages).map(item => (
+                            <Pagination.Item key={item}>
+                                {typeof item === 'number' ? (
+                                    <Pagination.Link
+                                        isActive={item === currentPage}
+                                        onPress={() => updateURL(item, pageSize)}
+                                    >
+                                        {item}
+                                    </Pagination.Link>
+                                ) : <Pagination.Ellipsis />}
+                            </Pagination.Item>
+                        ))}
+                        <Pagination.Item>
+                            <Pagination.Next isDisabled={currentPage === totalPages} onPress={() => updateURL(currentPage + 1, pageSize)}>
+                                <Pagination.NextIcon />
+                            </Pagination.Next>
+                        </Pagination.Item>
+                    </Pagination.Content>
+                </Pagination>
             </div>
         </div>
     );

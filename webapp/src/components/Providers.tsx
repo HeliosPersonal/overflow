@@ -1,12 +1,12 @@
 'use client';
 
-import {HeroUIProvider, ToastProvider} from "@heroui/react";
 import {ReactNode, useEffect} from "react";
 import {useRouter} from "next/navigation";
 import {ThemeProvider} from "next-themes";
 import {useTagStore} from "@/lib/hooks/useTagStore";
 import {getTags} from "@/lib/actions/tag-actions";
 import ThemeSyncer from "@/components/ThemeSyncer";
+import {Toast, RouterProvider} from '@heroui/react';
 
 export default function Providers({children}: {children: ReactNode}) {
     const router = useRouter();
@@ -22,17 +22,19 @@ export default function Providers({children}: {children: ReactNode}) {
     }, [setTags])
     
     return (
-        <HeroUIProvider navigate={router.push} className="h-full flex flex-col">
-            <ToastProvider />
-            <ThemeProvider
-                attribute='class'
-                defaultTheme='system'
-                enableSystem
-                storageKey='overflow-theme'
-            >
-                <ThemeSyncer />
-                {children}
-            </ThemeProvider>
-        </HeroUIProvider>
+        <RouterProvider navigate={router.push}>
+            <div className="h-full flex flex-col">
+                <Toast.Provider placement="bottom end" />
+                <ThemeProvider
+                    attribute='class'
+                    defaultTheme='system'
+                    enableSystem
+                    storageKey='overflow-theme'
+                >
+                    <ThemeSyncer />
+                    {children}
+                </ThemeProvider>
+            </div>
+        </RouterProvider>
     );
 }
