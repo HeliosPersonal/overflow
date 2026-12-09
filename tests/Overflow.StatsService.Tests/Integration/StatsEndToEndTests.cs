@@ -458,6 +458,22 @@ public class StatsEndToEndTests(StatsApiFixture fx) : IAsyncLifetime
         Assert.Equal(11L, (long)(await cmd.ExecuteScalarAsync())!); // 2 topics + 1 deletion + 6 replies + 2 ratings
     }
 
+    [DockerFact]
+    public async Task UserDeleted_ForUnknownUser_AndRepeatedDelivery_IsHarmless()
+    {
+        await fx.PublishAsync(Msg("bob", A, ChatMessageStatus.Completed, 3, 4, 100, 10, D0.AddHours(1)));
+        await fx.WaitForEventsAsync(1);
+
+        // a user who never chatted (no stream), then the same user twice, then bob's own message again afterwards
+        await fx.PublishAsync(new UserDeleted("never-chatted"), new UserDeleted("alice"), new UserDeleted("alice"));
+        await Task.Delay(TimeSpan.FromSeconds(3));
+        await fx.PublishAsync(Msg("bob", A, ChatMessageStatus.Completed, 3, 4, 100, 10, D0.AddHours(2)));
+        await fx.WaitForEventsAsync(2);
+
+        Assert.Equal(2, StatsApiFixture.Parse(await StatsApiFixture.GetRawAsync(fx.As("bob"), "/stats/me")).GetProperty("totals").GetProperty("messages").GetInt32());
+        Assert.Equal(0L, await fx.DeadLetterCountAsync());
+    }
+
     // ─── concurrency ────────────────────────────────────────────────────
 
     [DockerFact]

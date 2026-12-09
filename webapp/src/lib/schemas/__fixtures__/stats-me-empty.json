@@ -1,0 +1,12 @@
+{
+  "days": 365,
+  "totals": {
+    "topics": 0,
+    "messages": 0,
+    "promptTokens": 0,
+    "completionTokens": 0,
+    "activeDays": 0
+  },
+  "favouriteModel": null,
+  "daily": []
+}
