@@ -21,6 +21,8 @@ type Pending =
     | {kind: "delete-weights"; model: AdminModel}
     | {kind: "disable-model"; model: AdminModel};
 
+const PULL_FIRST = "Pull the model first";
+
 export default function ModelsAdmin({models, installed, installedError, initialPulls}: {
     models: AdminModel[];
     installed: OllamaModel[] | null;
@@ -133,6 +135,8 @@ export default function ModelsAdmin({models, installed, installedError, initialP
                         ) : models.map(m => {
                             const pull = pullFor(pulls, m.id);
                             const isInstalled = installedSet.has(m.id);
+                            // The server enforces this too; when the Ollama list is unavailable we cannot tell, so do not disable.
+                            const notInstalled = installedError === null && !isInstalled;
                             return (
                                 <tr key={m.id} className="odd:bg-content3/40">
                                     <td className="px-4 py-3">
@@ -162,14 +166,16 @@ export default function ModelsAdmin({models, installed, installedError, initialP
                                     <td className="px-4 py-3">{m.supportsTools ? "Yes" : "No"}</td>
                                     <td className="px-4 py-3">{m.visibility === "all" ? "Everyone" : "Admins only"}</td>
                                     <td className="px-4 py-3">
-                                        <Switch
-                                            aria-label={`Enable ${m.displayName}`}
-                                            isSelected={m.enabled}
-                                            isDisabled={isPending || (m.isDefault && m.enabled)}
-                                            onValueChange={(on) => on
-                                                ? run(() => updateAdminModel(toForm(m, {enabled: true}), m.revision))
-                                                : setPending({kind: "disable-model", model: m})}
-                                        />
+                                        <span title={!m.enabled && notInstalled ? PULL_FIRST : undefined}>
+                                            <Switch
+                                                aria-label={`Enable ${m.displayName}`}
+                                                isSelected={m.enabled}
+                                                isDisabled={isPending || (m.isDefault && m.enabled) || (!m.enabled && notInstalled)}
+                                                onValueChange={(on) => on
+                                                    ? run(() => updateAdminModel(toForm(m, {enabled: true}), m.revision))
+                                                    : setPending({kind: "disable-model", model: m})}
+                                            />
+                                        </span>
                                     </td>
                                     <td className="px-4 py-3">
                                         <input
@@ -177,7 +183,8 @@ export default function ModelsAdmin({models, installed, installedError, initialP
                                             name="default-model"
                                             aria-label={`Make ${m.displayName} the default`}
                                             checked={m.isDefault}
-                                            disabled={isPending || !m.enabled || m.visibility !== "all"}
+                                            disabled={isPending || !m.enabled || m.visibility !== "all" || notInstalled}
+                                            title={notInstalled ? PULL_FIRST : undefined}
                                             onChange={() => run(() => setDefaultAdminModel(m.id), "Default model changed")}
                                         />
                                     </td>
