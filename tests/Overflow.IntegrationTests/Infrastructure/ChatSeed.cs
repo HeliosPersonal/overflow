@@ -42,7 +42,9 @@ public static class ChatSeed
     {
         await using var scope = fx.Stats.Services.CreateAsyncScope();
         await ChatEventsHandler.Handle(Completed(userId, Guid.NewGuid(), modelId),
+            new Wolverine.Envelope { Id = Guid.NewGuid() },
             scope.ServiceProvider.GetRequiredService<IDocumentSession>(),
-            scope.ServiceProvider.GetRequiredService<StatsWriteGate>(), default);
+            scope.ServiceProvider.GetRequiredService<StatsWriteGate>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ChatEventsHandler>.Instance, default);
     }
 }

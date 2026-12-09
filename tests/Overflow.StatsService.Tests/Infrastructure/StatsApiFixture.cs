@@ -13,6 +13,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using RabbitMQ.Client;
 using Overflow.Common;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
@@ -143,6 +144,73 @@ public sealed class StatsApiFixture : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// Simulates RabbitMQ at-least-once redelivery: publishes the message once through Wolverine, captures the exact
+    /// wire message (body + properties incl. the Wolverine message_id) via a temporary tap queue, then republishes
+    /// that identical message <paramref name="extraCopies"/> more times to the same exchange.
+    /// </summary>
+    public async Task PublishWithRedeliveriesAsync(object message, int extraCopies)
+    {
+        var exchange = message.GetType().FullName!;
+        var factory = new ConnectionFactory { Uri = new Uri(_rabbitUri) };
+        await using var connection = await factory.CreateConnectionAsync();
+        await using var channel = await connection.CreateChannelAsync();
+        var tap = (await channel.QueueDeclareAsync(queue: "", durable: false, exclusive: true, autoDelete: true)).QueueName;
+        await channel.QueueBindAsync(tap, exchange, "");
+
+        await PublishAsync(message);
+
+        BasicGetResult? captured = null;
+        await WaitUntilAsync(async () =>
+        {
+            captured = await channel.BasicGetAsync(tap, autoAck: true);
+            return captured is not null;
+        }, $"tap copy of {exchange}", 30);
+
+        var src = captured!.BasicProperties;
+        var props = new BasicProperties
+        {
+            MessageId = src.MessageId, CorrelationId = src.CorrelationId, ContentType = src.ContentType,
+            ContentEncoding = src.ContentEncoding, Type = src.Type, DeliveryMode = src.DeliveryMode,
+            Timestamp = src.Timestamp, Headers = src.Headers is null ? null : new Dictionary<string, object?>(src.Headers),
+        };
+        Assert.False(string.IsNullOrEmpty(props.MessageId)); // Wolverine's envelope id travels as message_id
+        for (var i = 0; i < extraCopies; i++)
+        {
+            await channel.BasicPublishAsync(exchange, "", mandatory: false, basicProperties: props, body: captured.Body);
+        }
+    }
+
+    /// <summary>Waits until every Overflow.Contracts queue is empty (ready) and then a grace period for in-flight handlers.</summary>
+    public async Task WaitForConsumersIdleAsync(int graceMs = 2000)
+    {
+        var factory = new ConnectionFactory { Uri = new Uri(_rabbitUri) };
+        await using var connection = await factory.CreateConnectionAsync();
+        await using var channel = await connection.CreateChannelAsync();
+        var queues = (await QueueNamesAsync()).Where(q => q.StartsWith("Overflow.Contracts.", StringComparison.Ordinal)).ToArray();
+        await WaitUntilAsync(async () =>
+        {
+            foreach (var q in queues)
+            {
+                if ((await channel.QueueDeclarePassiveAsync(q)).MessageCount > 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }, "RabbitMQ queues drained", 60);
+        await Task.Delay(graceMs);
+    }
+
+    public async Task<long> ProcessedMessageCountAsync()
+    {
+        await using var conn = new NpgsqlConnection(PostgresConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand("select count(*) from mt_doc_processedmessage", conn);
+        return (long)(await cmd.ExecuteScalarAsync())!;
+    }
+
     /// <summary>Publishes all messages concurrently (to exercise the advisory-lock gate under parallel handlers).</summary>
     public async Task PublishConcurrentlyAsync(IEnumerable<object> messages)
     {
@@ -154,7 +222,7 @@ public sealed class StatsApiFixture : IAsyncLifetime
     {
         await using var conn = new NpgsqlConnection(PostgresConnectionString);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand("select count(*) from mt_events", conn);
+        await using var cmd = new NpgsqlCommand("select count(*) from mt_events where type <> 'tombstone'", conn);
         return (long)(await cmd.ExecuteScalarAsync())!;
     }
 
@@ -162,7 +230,7 @@ public sealed class StatsApiFixture : IAsyncLifetime
     {
         await using var conn = new NpgsqlConnection(PostgresConnectionString);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand("select type, count(*) from mt_events group by type", conn);
+        await using var cmd = new NpgsqlCommand("select type, count(*) from mt_events where type <> 'tombstone' group by type", conn);
         await using var r = await cmd.ExecuteReaderAsync();
         var result = new Dictionary<string, long>();
         while (await r.ReadAsync())

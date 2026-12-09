@@ -514,4 +514,41 @@ public class StatsEndToEndTests(StatsApiFixture fx) : IAsyncLifetime
 
         Assert.Equal(0L, await fx.DeadLetterCountAsync());
     }
+
+    // ─── idempotent consumption (at-least-once delivery) ────────────────
+
+    [DockerFact]
+    public async Task RedeliveredMessages_AreCountedOnce_DistinctOnesAreAllCounted()
+    {
+        // The same wire message (same Wolverine message_id) delivered 1 + 3 times, for every event type.
+        var completed = Msg("alice", A, ChatMessageStatus.Completed, 10, 20, 1000, 100, D0.AddHours(10));
+        await fx.PublishWithRedeliveriesAsync(completed, extraCopies: 3);
+        await fx.PublishWithRedeliveriesAsync(Topic("alice", A, D0.AddHours(9)), extraCopies: 2);
+        await fx.PublishWithRedeliveriesAsync(Rate("alice", A, null, ChatRating.Up, D0.AddHours(11)), extraCopies: 2);
+        await fx.PublishWithRedeliveriesAsync(new ChatTopicDeleted(Guid.NewGuid(), "alice", D0.AddHours(12)), extraCopies: 2);
+        // ...plus two distinct messages that must NOT be mistaken for duplicates (identical content, different ids).
+        await fx.PublishAsync(Msg("bob", A, ChatMessageStatus.Completed, 3, 5, 1000, 100, D0.AddHours(10)),
+            Msg("bob", A, ChatMessageStatus.Completed, 3, 5, 1000, 100, D0.AddHours(10)));
+
+        await fx.WaitForEventsAsync(6);
+        await fx.WaitForConsumersIdleAsync();
+
+        Assert.Equal(6, await fx.EventCountAsync()); // 4 distinct alice + 2 bob; 9 redeliveries dropped (rolled back; Marten leaves inert tombstone rows, not counted)
+        Assert.Equal(6, await fx.ProcessedMessageCountAsync());
+
+        var ov = StatsApiFixture.Parse(await StatsApiFixture.GetRawAsync(fx.Admin(), "/stats/admin/overview?days=1"));
+        var day = ov.GetProperty("daily")[0];
+        Assert.Equal(3, day.GetProperty("messages").GetInt32());
+        Assert.Equal(1, day.GetProperty("topicsCreated").GetInt32());
+        Assert.Equal(16, day.GetProperty("promptTokens").GetInt64());
+        Assert.Equal(30, day.GetProperty("completionTokens").GetInt64());
+
+        var m = StatsApiFixture.Parse(await StatsApiFixture.GetRawAsync(fx.Admin(), "/stats/admin/models?days=1"))[0];
+        Assert.Equal(3, m.GetProperty("completed").GetInt32());
+        Assert.Equal(1, m.GetProperty("up").GetInt32());
+
+        var me = StatsApiFixture.Parse(await StatsApiFixture.GetRawAsync(fx.As("alice"), "/stats/me"));
+        Assert.Equal(1, me.GetProperty("totals").GetProperty("messages").GetInt32());
+        Assert.Equal(1, me.GetProperty("totals").GetProperty("topics").GetInt32());
+    }
 }

@@ -1,4 +1,7 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Overflow.Contracts;
+using Overflow.StatsService.MessageHandlers;
+using Wolverine;
 
 namespace Overflow.StatsService.Tests.Infrastructure;
 
@@ -6,6 +9,10 @@ namespace Overflow.StatsService.Tests.Infrastructure;
 public static class TestEvents
 {
     public static readonly DateTime DefaultAt = new(2031, 1, 5, 10, 0, 0, DateTimeKind.Utc);
+
+    public static Envelope NewEnvelope() => new() { Id = Guid.NewGuid() };
+
+    public static readonly NullLogger<ChatEventsHandler> IntakeLogger = NullLogger<ChatEventsHandler>.Instance;
 
     public static ChatMessageCompleted Completed(
         string user = "u1", string model = "m1",
