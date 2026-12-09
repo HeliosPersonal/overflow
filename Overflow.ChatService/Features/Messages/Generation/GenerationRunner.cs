@@ -105,6 +105,8 @@ public sealed class GenerationRunner(
                                 // Every tool_start needs exactly one tool_end; a result with no recorded search
                                 // (unknown tool, unbindable arguments) is a failed call with no sources.
                                 var (eventId, ordinal) = toolCalls.Finish(result.CallId);
+                                // The second model pass starts now: its first token is bound by the TTFT timeout again.
+                                ttftCts.CancelAfter(TimeSpan.FromSeconds(opts.TtftTimeoutSeconds));
                                 toolEvents.Add(request.Search is { } search && search.TryGetCallById(result.CallId, ordinal, out var finished)
                                     ? ChatStreamEvent.ToolEnd(eventId, finished.Results, finished.Failed)
                                     : ChatStreamEvent.ToolEnd(eventId, [], failed: true));
@@ -147,11 +149,9 @@ public sealed class GenerationRunner(
                     continue;
                 }
 
-                if (firstTokenAt is null)
-                {
-                    firstTokenAt = time.GetTimestamp();
-                    ttftCts.CancelAfter(Timeout.InfiniteTimeSpan);
-                }
+                // Any text means the model is alive; disarm the (possibly re-armed) TTFT timer.
+                ttftCts.CancelAfter(Timeout.InfiniteTimeSpan);
+                firstTokenAt ??= time.GetTimestamp();
 
                 text.Append(delta);
                 yield return ChatStreamEvent.Delta(delta);

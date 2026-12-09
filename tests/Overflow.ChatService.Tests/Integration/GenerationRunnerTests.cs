@@ -331,6 +331,35 @@ public class GenerationRunnerTests(PostgresFixture pg)
     }
 
     [DockerFact]
+    public async Task WebSearch_ModelStallsAfterSearch_FailsWithTimeout()
+    {
+        var (topic, userMsg) = await Seed();
+        var session = new FakeSearchSessionFactory().Create("x");
+        var client = new FakeChatClient { Stream = ct => StallAfterSearch(session, ct) };
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            // The 300 s total timeout would also map to "timeout"; only the re-armed TTFT (1 s) may end this run.
+            events = await Run(Runner(db, client, new FakePublisher(), ttftSeconds: 1), SearchRequest(topic, userMsg, session))
+                .WaitAsync(TimeSpan.FromSeconds(15));
+        }
+
+        Assert.Equal(["start", "tool_start", "tool_end", "error"], events.Select(e => e.Event));
+        Assert.Equal("timeout", ((ErrorData)events[^1].Data).Code);
+    }
+
+    private static async IAsyncEnumerable<ChatResponseUpdate> StallAfterSearch(
+        SearchSession session, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        yield return new ChatResponseUpdate(ChatRole.Assistant,
+            [new FunctionCallContent("c1", "web_search", new Dictionary<string, object?> { ["query"] = "dotnet" })]);
+        var text = await session.SearchAsync("dotnet", "c1", ct);
+        yield return new ChatResponseUpdate(ChatRole.Tool, [new FunctionResultContent("c1", text)]);
+        await Task.Delay(Timeout.Infinite, ct);
+    }
+
+    [DockerFact]
     public async Task WebSearch_FailedSearch_IsReportedAsFailedToolEnd()
     {
         var (topic, userMsg) = await Seed();
