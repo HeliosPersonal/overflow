@@ -9,6 +9,7 @@
         <PackageReference Include="xunit"/>
         <PackageReference Include="xunit.runner.visualstudio"/>
         <PackageReference Include="Testcontainers.PostgreSql"/>
+        <PackageReference Include="Testcontainers.RabbitMq"/>
         <PackageReference Include="Testcontainers.Redis"/>
         <PackageReference Include="Microsoft.Extensions.Diagnostics.Testing"/>
     </ItemGroup>

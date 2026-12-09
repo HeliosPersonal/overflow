@@ -71,6 +71,12 @@ public static class WolverineExtensions
             var transport = opts.UseRabbitMqUsingNamedConnection("messaging")
                 .AutoProvision();
 
+            // Without this, a message type that also has a local handler is routed ONLY to Wolverine's local queue
+            // and never to the Rabbit exchange, so other services never receive it (e.g. ChatMessageCompleted:
+            // ChatService titles locally, StatsService must still get it). With it, handlers consume through
+            // their Rabbit queue like every other subscriber.
+            opts.Policies.DisableConventionalLocalRouting();
+
             transport.UseConventionalRouting(x =>
             {
                 x.QueueNameForListener(t => $"{t.FullName}.{builder.Environment.ApplicationName}");
