@@ -14,7 +14,7 @@ All control over chat models moves from `appsettings` into the admin panel. The 
 | Storage | A new database `shared_chat_models` on the Postgres in `infra-production`, read and written by the ChatService of both environments |
 | Service placement | Inside ChatService: a second DbContext (`ModelsDbContext`) with its own connection string, plus `/chats/admin/*` endpoints. No new microservice |
 | Admin scope | Basic settings, Ollama management (list/pull/delete), per-model visibility. Per-model limits are out of scope |
-| Config migration | One-time seed from `appsettings` into an empty catalog, then the `ChatModels` block is removed. An in-memory snapshot keeps chat working if the database is unreachable |
+| Config migration | One-time seed from `appsettings` into an empty catalog, then it is only a seed: the section is renamed `ChatModelsSeed` and deleting it from the repo is a later follow-up. An in-memory snapshot keeps chat working if the database is unreachable |
 | Edit access | Admins of both environments can edit (one shared store). The page warns that changes apply to both environments |
 
 ## Out of scope
@@ -49,7 +49,7 @@ Migrations of this database are applied at startup by the ChatService of both en
 ## Runtime behaviour
 
 - `IModelRegistry` stays synchronous but is backed by an in-memory snapshot. A background service refreshes it every 30 s; a local admin write refreshes it immediately. Other pods and the other environment converge within 30 s.
-- If the database is unreachable the last good snapshot stays in use; chat keeps working. An empty catalog at first start is seeded from the `appsettings` `ChatModels` block (idempotent), after which that block is removed from the repo.
+- If the database is unreachable the last good snapshot stays in use; chat keeps working. An empty catalog at first start is seeded from the `appsettings` `ChatModelsSeed` section (idempotent; formerly `ChatModels`). Deleting that section from the repo is a later follow-up, after the first seed ran in both environments.
 - The client cache in `ModelRegistry` is keyed by model id plus `SupportsTools`, because the flag decides whether the function-invocation wrapper is applied.
 - `GET /chats/models` returns only `Enabled` models; non-admins additionally only `Visibility = All`. `Send` and `Regenerate` reject a disabled or `AdminsOnly` model for non-admins with `unknown_model`, so it cannot be called directly.
 - Existing topics and messages reference models by text id; disabling or deleting a model never breaks history, and the selector falls back to the default model.
@@ -59,9 +59,9 @@ Migrations of this database are applied at startup by the ChatService of both en
 New `AdminModelsController`, route `chats/admin/*`, `[Authorize(Roles = "admin")]` together with the `FullAccount` policy, proxied through YARP like the rest of `/chats/*`.
 
 Catalog:
-- `GET /chats/admin/models`: the full catalog including disabled entries, each with an `installed` flag from Ollama and its pull status.
-- `POST /chats/admin/models`, `PUT /chats/admin/models/{id}`, `DELETE /chats/admin/models/{id}`.
-- `PUT /chats/admin/models/{id}/default`: atomic swap of the default flag.
+- `GET /chats/admin/models`: the full catalog including disabled entries. The "installed" flag and pull status are not part of this response: the webapp joins it with `GET /chats/admin/ollama/models` and `GET /chats/admin/ollama/pulls`.
+- `POST /chats/admin/models`, `PUT /chats/admin/models`, `DELETE /chats/admin/models?id=...`. Model ids can contain `/` and `:`, so ids travel in the request body or the query string, never as route segments.
+- `PUT /chats/admin/models/default` (id in the body): atomic swap of the default flag.
 
 Rules enforced on every write:
 - The default model cannot be disabled, set to `AdminsOnly`, or deleted.
@@ -73,7 +73,7 @@ Ollama (address from the existing `ChatProviders:Ollama:Url`):
 - `GET /chats/admin/ollama/models`: installed models (name, size, modified), for the add-model picker.
 - `POST /chats/admin/ollama/pull`: returns 202 and starts the pull as a background task inside ChatService (not tied to the HTTP request). Progress is written to `model_pulls`, so every pod and both environments see it. A `running` row with `UpdatedAt` older than 2 minutes is reported as `interrupted` (pod restarted mid-pull).
 - `GET /chats/admin/ollama/pulls`: current and recent pulls, polled every 2 s by the UI while any is running.
-- `DELETE /chats/admin/ollama/models/{name}`: removes the weights, but is refused while the model is enabled in the catalog. The weights are shared by both environments.
+- `DELETE /chats/admin/ollama/models?name=...`: removes the weights, but is refused while the model is enabled in the catalog. The weights are shared by both environments.
 
 ## Webapp
 
@@ -87,9 +87,9 @@ Ollama (address from the existing `ChatProviders:Ollama:Url`):
 ## Infrastructure
 
 - Terraform creates `shared_chat_models` (Terraform never drops databases).
-- `CONNECTION_STRINGS__MODELS_DB` is set in Infisical for both environments and points at the same database.
+- `CONNECTION_STRINGS__MODELS_DB` is added to the Terraform-managed ConfigMap `overflow-infra-config` of both namespaces (that is where the other database addresses come from, not Infisical) and points at the same database.
 - AppHost gets a local `modelsDb` database and passes the connection string to ChatService.
-- Health check for the new DbContext; the snapshot refresh logs, but does not fail readiness, when the database is down.
+- No readiness health check for the shared database: the snapshot refresh logs a warning, and chat stays in rotation on the last good snapshot, when the database is down.
 
 ## Testing
 
