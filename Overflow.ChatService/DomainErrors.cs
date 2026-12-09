@@ -17,6 +17,14 @@ public static class DomainErrors
     public static readonly ChatError NotAssistantMessage = new(ChatErrorKind.Validation, "not_assistant_message", "Only assistant messages can be rated.");
     public static readonly ChatError GenerationInProgress = new(ChatErrorKind.Conflict, "generation_in_progress", "A reply is already being generated.");
 
+    public static readonly ChatError ModelNotFound = new(ChatErrorKind.NotFound, "model_not_found", "Model not found.");
+    public static readonly ChatError ModelExists = new(ChatErrorKind.Conflict, "model_exists", "A model with this id already exists.");
+    public static readonly ChatError ModelConflict = new(ChatErrorKind.Conflict, "model_conflict", "The model was changed by someone else. Reload and try again.");
+    public static readonly ChatError ModelIsDefault = new(ChatErrorKind.Validation, "model_is_default", "The default model cannot be disabled, hidden or deleted. Choose another default first.");
+    public static readonly ChatError ModelDefaultInvalid = new(ChatErrorKind.Validation, "model_default_invalid", "The default model must be enabled and visible to everyone.");
+
+    public static ChatError ModelInvalid(string message) => new(ChatErrorKind.Validation, "model_invalid", message);
+
     public static readonly ChatError TopicLimitReached = new(ChatErrorKind.RateLimited, "topic_limit_reached", "Topic limit reached. Delete some chats to create new ones.");
 
     public static ChatError RateLimited(TimeSpan retryAfter) =>
