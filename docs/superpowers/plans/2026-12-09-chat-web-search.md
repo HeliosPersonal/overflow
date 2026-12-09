@@ -1848,8 +1848,9 @@ search:
 # SEARXNG - Deployment
 # ====================================================================================
 # Meta-search engine used by chat-svc for the web_search tool. Internal only.
-# Requires the Secret "searxng-secret" (key SEARXNG_SECRET) in the namespace; it is created
-# by hand outside the repo (see docs/superpowers/plans/2026-12-09-chat-web-search.md, Task 14).
+# Requires the Secret "searxng-secret" (key SEARXNG_SECRET) in the namespace. CI creates it
+# idempotently on deploy (random value generated once, never overwritten; see the
+# "Create SearXNG secret" step in .github/workflows/ci-cd.yml). Nothing is committed to the repo.
 # ====================================================================================
 
 apiVersion: apps/v1
@@ -2541,12 +2542,7 @@ In the architecture table, change the ChatService row's notes to add: `web_searc
 
 - [ ] **Step 4: Staging/production prerequisites (do NOT run; report them to the owner)**
 
-- Create the SearXNG signing-key Secret in both namespaces before the first deploy (the Deployment references it; without it the pod stays in `CreateContainerConfigError` and the rollout check fails). The value is generated on the owner's machine and never committed:
-
-```bash
-kubectl create secret generic searxng-secret -n apps-staging --from-literal=SEARXNG_SECRET="$(openssl rand -hex 32)"
-kubectl create secret generic searxng-secret -n apps-production --from-literal=SEARXNG_SECRET="$(openssl rand -hex 32)"
-```
+- The SearXNG signing-key Secret (`searxng-secret`, key `SEARXNG_SECRET`) is created by CI in both namespaces, before `kubectl apply -k`, only if it is absent (`kubectl get ... || kubectl create ... --from-literal=SEARXNG_SECRET="$(openssl rand -hex 32)"`). The value is generated in the job, never printed, never committed, and never changed afterwards. No manual step is needed.
 
 - `qwen3:8b` must be pulled into the shared Ollama in `infra-production` before deploy, and the `qwen3:8b` model entry (`Id`, `Provider: ollama`, `DisplayName`, `ContextWindow: 32768`, `SupportsTools: true`) must be added to the ChatModels section of `appsettings.Staging.json` / `appsettings.Production.json`. Until both are done the model is not listed, and selecting it would otherwise fail with `provider_error`. Only `qwen3.5:4b` is in the base config.
 - `kubectl apply` does not prune; this change only adds resources, so no manual deletions are needed.
