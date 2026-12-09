@@ -63,7 +63,7 @@ public static class RoomResponseMapper
             if (numericValues.Count > 0 && numericValues.Count == roundVotesFromActiveVoters.Count)
             {
                 numericAverage = numericValues.Average();
-                numericAverageDisplay = Math.Round(numericAverage.Value, 1).ToString("F1");
+                numericAverageDisplay = Math.Round(numericAverage.Value, 1).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
             }
         }
 

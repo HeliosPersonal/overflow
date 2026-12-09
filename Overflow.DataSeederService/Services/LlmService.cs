@@ -1,6 +1,5 @@
-﻿using System.Text;
+using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
 using Microsoft.Extensions.Options;
 using OllamaSharp;
@@ -110,7 +109,7 @@ public class LlmService(
         for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
             var raw = await ChatWithTimeout(
-                BuildAnswerPrompt(title, content, tags),
+                LlmPrompts.BuildAnswerPrompt(title, content, tags),
                 TimeSpan.FromSeconds(_opts.GenerationTimeoutSeconds),
                 MaxGenerationTokens, ct);
 
@@ -120,7 +119,7 @@ public class LlmService(
                 continue;
             }
 
-            var cleaned = CleanJson(raw);
+            var cleaned = LlmJson.Clean(raw);
             try
             {
                 var dto = JsonSerializer.Deserialize<AnswerGenerationDto>(cleaned, JsonOpts);
@@ -202,78 +201,5 @@ public class LlmService(
 
         var result = sb.ToString().Trim();
         return string.IsNullOrWhiteSpace(result) ? null : result;
-    }
-
-    // ── Prompt ────────────────────────────────────────────────────────────
-
-    private static (string System, string User) BuildAnswerPrompt(
-        string title, string content, List<string> tags)
-    {
-        const string system = """
-                              You are an experienced software developer providing technical help.
-
-                              Rules:
-                              - Respond with ONLY valid JSON — no markdown, no fences, no extra text
-                              - Keep the ENTIRE response under 800 tokens
-                              - explanation: 1-2 sentences max, directly answering the question
-                              - points: 2-4 key points, highlights, or steps relevant to the question; empty array [] if none needed
-                              - code_snippet: under 15 lines, no boilerplate; empty string if not applicable
-                              - language: programming language of code_snippet; empty string if no code
-                              """;
-
-        var tagsHint = tags.Count > 0 ? $"\nTags: {string.Join(", ", tags)}" : "";
-
-        var user = $$"""
-                     Question: {{title}}{{tagsHint}}
-
-                     {{content}}
-
-                     Respond in this exact JSON format:
-                     {
-                       "explanation": "Direct answer or brief explanation",
-                       "points": ["Point 1", "Point 2"],
-                       "code_snippet": "",
-                       "language": ""
-                     }
-                     """;
-
-        return (system, user);
-    }
-
-    // ── JSON cleanup ──────────────────────────────────────────────────────
-
-    private static string CleanJson(string raw)
-    {
-        raw = raw.Trim();
-
-        if (raw.StartsWith("```json"))
-        {
-            raw = raw["```json".Length..];
-        }
-        else if (raw.StartsWith("```"))
-        {
-            raw = raw["```".Length..];
-        }
-
-        if (raw.EndsWith("```"))
-        {
-            raw = raw[..^3];
-        }
-
-        raw = raw.Trim();
-
-        var first = raw.IndexOf('{');
-        var last = raw.LastIndexOf('}');
-        if (first >= 0 && last > first)
-        {
-            raw = raw[first..(last + 1)];
-        }
-
-        raw = Regex.Replace(raw,
-            @"(?<=:""\s*)([^""]*?)(?<!\\)\n([^""]*?"")",
-            m => m.Value.Replace("\n", "\\n"),
-            RegexOptions.Singleline);
-
-        return raw;
     }
 }
