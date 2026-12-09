@@ -71,7 +71,7 @@ public sealed class FakeModelRegistry(FakeChatClient client) : IModelRegistry
     public IReadOnlyList<ChatModelOptions> Models { get; } =
     [
         new() { Id = ModelA, Provider = "ollama", DisplayName = "A", ContextWindow = 8192 },
-        new() { Id = ModelB, Provider = "ollama", DisplayName = "B", ContextWindow = 8192 },
+        new() { Id = ModelB, Provider = "ollama", DisplayName = "B", ContextWindow = 8192, SupportsTools = true },
     ];
 
     public ChatModelOptions? Find(string modelId) => Models.FirstOrDefault(m => m.Id == modelId);
