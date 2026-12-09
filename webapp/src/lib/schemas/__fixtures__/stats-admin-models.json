@@ -1,0 +1,38 @@
+[
+  {
+    "modelId": "qwen3.5:4b",
+    "replies": 6,
+    "completed": 4,
+    "stopped": 2,
+    "failed": 1,
+    "failedShare": 0.14285714285714285,
+    "stoppedShare": 0.2857142857142857,
+    "promptTokens": 199,
+    "completionTokens": 349,
+    "latencyP50Ms": 1000,
+    "latencyP95Ms": 4000,
+    "ttftP50Ms": 250,
+    "ttftP95Ms": 2000,
+    "up": 3,
+    "down": 1,
+    "thumbsUpShare": 0.75
+  },
+  {
+    "modelId": "qwen3:8b",
+    "replies": 3,
+    "completed": 3,
+    "stopped": 0,
+    "failed": 1,
+    "failedShare": 0.25,
+    "stoppedShare": 0,
+    "promptTokens": 53,
+    "completionTokens": 75,
+    "latencyP50Ms": 500,
+    "latencyP95Ms": 15000,
+    "ttftP50Ms": 250,
+    "ttftP95Ms": 4000,
+    "up": 0,
+    "down": 1,
+    "thumbsUpShare": 0
+  }
+]

@@ -12,6 +12,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Overflow.StatsService.Tests"/>
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\Overflow.Common\Overflow.Common.csproj"/>
         <ProjectReference Include="..\Overflow.Contracts\Overflow.Contracts.csproj"/>
         <ProjectReference Include="..\Overflow.ServiceDefaults\Overflow.ServiceDefaults.csproj"/>
