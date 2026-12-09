@@ -123,4 +123,36 @@ public class SearchSessionTests
         Assert.Equal("two", second.Query);
         Assert.False(session.TryGetCall(2, out _));
     }
+
+    [Fact]
+    public async Task CallsBeyondTheReplyLimit_AreFailed_AndSkipProviderAndQuota()
+    {
+        var session = Session();
+        for (var i = 1; i <= 3; i++)
+        {
+            await session.SearchAsync($"query {i}", default);
+        }
+
+        var text = await session.SearchAsync("query 4", default);
+
+        Assert.Contains("limit", text);
+        Assert.Equal(4, session.Calls.Count);
+        Assert.True(session.Calls[3].Failed);
+        Assert.Equal(3, _provider.Queries.Count);
+        Assert.Equal(3, _quota.Calls);
+    }
+
+    [Fact]
+    public async Task ParallelCalls_AreCappedAtTheReplyLimit()
+    {
+        _provider.OnSearch = ct => Task.Delay(20, ct);
+        var session = Session();
+
+        await Task.WhenAll(Enumerable.Range(1, 6).Select(i => session.SearchAsync($"query {i}", default)));
+
+        Assert.Equal(6, session.Calls.Count);
+        Assert.Equal(3, session.Calls.Count(c => c.Failed));
+        Assert.Equal(3, _provider.Queries.Count);
+        Assert.Equal(3, _quota.Calls);
+    }
 }

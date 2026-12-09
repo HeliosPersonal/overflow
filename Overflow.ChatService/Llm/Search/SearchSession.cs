@@ -34,8 +34,10 @@ public sealed class SearchSession
     private readonly ISearchQuota _quota;
     private readonly SearchOptions _options;
     private readonly string _userId;
+    private readonly object _gate = new();
     private readonly List<SearchCall> _calls = [];
     private readonly List<SearchResult> _sources = [];
+    private int _attempts;
 
     public SearchSession(ISearchProvider provider, ISearchQuota quota, SearchOptions options, string userId)
     {
@@ -85,14 +87,21 @@ public sealed class SearchSession
     public async Task<string> SearchAsync(string query, string? callId, CancellationToken ct)
     {
         query = (query ?? "").Trim();
-        if (query.Length == 0)
-        {
-            return Record(callId, query, [], failed: true, "Error: the search query is empty.");
-        }
-
         if (query.Length > _options.MaxQueryChars)
         {
             query = query[.._options.MaxQueryChars];
+        }
+
+        // Every attempt counts, including empty or over-limit ones; the cap is checked before quota or provider.
+        if (Interlocked.Increment(ref _attempts) > _options.MaxCallsPerReply)
+        {
+            return Record(callId, query, [], failed: true,
+                "Error: the search limit for this reply is reached. Answer with what you have and do not search again.");
+        }
+
+        if (query.Length == 0)
+        {
+            return Record(callId, query, [], failed: true, "Error: the search query is empty.");
         }
 
         if (!await _quota.TryAcquireAsync(_userId, ct))
@@ -132,19 +141,26 @@ public sealed class SearchSession
 
     private int Register(SearchResult result)
     {
-        var existing = _sources.FindIndex(s => s.Url == result.Url);
-        if (existing >= 0)
+        lock (_gate)
         {
-            return existing + 1;
-        }
+            var existing = _sources.FindIndex(s => s.Url == result.Url);
+            if (existing >= 0)
+            {
+                return existing + 1;
+            }
 
-        _sources.Add(result);
-        return _sources.Count;
+            _sources.Add(result);
+            return _sources.Count;
+        }
     }
 
     private string Record(string? callId, string query, IReadOnlyList<SearchResult> results, bool failed, string text)
     {
-        _calls.Add(new SearchCall(callId, query, results, failed));
+        lock (_gate)
+        {
+            _calls.Add(new SearchCall(callId, query, results, failed));
+        }
+
         return text;
     }
 }
