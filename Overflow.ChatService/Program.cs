@@ -6,6 +6,7 @@ using Overflow.ChatService.Data;
 using Overflow.ChatService.Features.Messages.Generation;
 using Overflow.ChatService.Infrastructure;
 using Overflow.ChatService.Llm;
+using Overflow.ChatService.Llm.Search;
 using Overflow.ChatService.Options;
 using Overflow.Common.CommonExtensions;
 using Overflow.ServiceDefaults;
@@ -31,6 +32,7 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddCommandFlow(typeof(Program).Assembly);
 
 builder.Services.AddChatOptions();
+builder.Services.AddWebSearch();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<RedisKeys>();
 builder.Services.AddSingleton<IModelRegistry, ModelRegistry>();

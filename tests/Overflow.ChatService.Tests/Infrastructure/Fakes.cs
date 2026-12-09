@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Overflow.ChatService.Infrastructure;
 using Overflow.ChatService.Llm;
+using Overflow.ChatService.Llm.Search;
 using Overflow.ChatService.Options;
 
 namespace Overflow.ChatService.Tests.Infrastructure;
@@ -124,4 +125,46 @@ public sealed class FakeGenerationLock : IGenerationLock
             return ValueTask.CompletedTask;
         }
     }
+}
+
+public sealed class FakeSearchProvider : ISearchProvider
+{
+    public List<SearchResult> Results { get; set; } = [new("Title 1", "https://one.example/a", "First snippet")];
+    public bool Throw { get; set; }
+    public List<string> Queries { get; } = [];
+
+    /// <summary>Runs while a search is "in flight" (lets tests simulate a slow provider).</summary>
+    public Func<CancellationToken, Task>? OnSearch { get; set; }
+
+    public async Task<IReadOnlyList<SearchResult>> SearchAsync(string query, CancellationToken ct)
+    {
+        Queries.Add(query);
+        if (OnSearch is not null)
+        {
+            await OnSearch(ct);
+        }
+
+        return Throw ? throw new SearchProviderException("down") : Results;
+    }
+}
+
+public sealed class FakeSearchQuota : ISearchQuota
+{
+    public bool Allowed { get; set; } = true;
+    public int Calls { get; private set; }
+
+    public Task<bool> TryAcquireAsync(string userId, CancellationToken ct)
+    {
+        Calls++;
+        return Task.FromResult(Allowed);
+    }
+}
+
+public sealed class FakeSearchSessionFactory : ISearchSessionFactory
+{
+    public FakeSearchProvider Provider { get; } = new();
+    public FakeSearchQuota Quota { get; } = new();
+
+    public SearchSession Create(string userId) =>
+        new(Provider, Quota, new SearchOptions { Url = "http://searxng:8080" }, userId);
 }
