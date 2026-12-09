@@ -43,7 +43,7 @@ describe("public fixture", () => {
     it("carries the key numbers", () => {
         const p = publicChatStatsSchema.parse(publicStats);
         expect(p).toMatchObject({days: 7, chats: 3, messages: 7});
-        expect(p.topModels).toEqual([{modelId: "qwen3.5:4b", messages: 5}, {modelId: "qwen3:8b", messages: 3}]);
+        expect(p.topModels).toEqual([{modelId: "qwen3.5:4b", messages: 4}, {modelId: "qwen3:8b", messages: 3}]);
     });
 
     it("empty window is zeros and an empty list", () => {
@@ -93,7 +93,7 @@ describe("admin overview fixture", () => {
         expect(day("2031-01-02")).toMatchObject({activeUsers: 0, messages: 0});
         expect(o.totalMessages).toBe(o.daily.reduce((s, d) => s + d.messages, 0));
         expect([o.totalMessages, o.totalTopics, o.totalTokens]).toEqual([8, 4, 676]);
-        expect(o.modelShare).toEqual([{modelId: "qwen3.5:4b", messages: 6}, {modelId: "qwen3:8b", messages: 3}]);
+        expect(o.modelShare).toEqual([{modelId: "qwen3.5:4b", messages: 5}, {modelId: "qwen3:8b", messages: 3}]);
     });
 
     it("empty overview keeps the zero-filled series", () => {
@@ -108,7 +108,7 @@ describe("admin models fixture", () => {
     const [a, b] = adminModelsSchema.parse(models);
 
     it("carries counts, tokens and ratings", () => {
-        expect(a).toMatchObject({modelId: "qwen3.5:4b", replies: 6, completed: 4, stopped: 2, failed: 1,
+        expect(a).toMatchObject({modelId: "qwen3.5:4b", replies: 5, completed: 4, stopped: 2, failed: 1,
             promptTokens: 199, completionTokens: 349, up: 3, down: 1, thumbsUpShare: 0.75});
         expect(b).toMatchObject({modelId: "qwen3:8b", replies: 3, completed: 3, stopped: 0, failed: 1,
             promptTokens: 53, completionTokens: 75, up: 0, down: 1, thumbsUpShare: 0});

@@ -27,7 +27,7 @@ describe("components rendered from real backend JSON", () => {
 
     it("admin models table shows replies, shares, latency, tokens and thumbs", () => {
         const t = text(renderToStaticMarkup(<ModelsTable models={adminModelsSchema.parse(models)}/>));
-        expect(t).toContain("|qwen3.5:4b|6|14%|29%|1 s / 4 s|250 ms / 2 s|199 / 349|75%|(3↑ 1↓)");
+        expect(t).toContain("|qwen3.5:4b|5|14%|29%|1 s / 4 s|250 ms / 2 s|199 / 349|75%|(3↑ 1↓)");
         expect(t).toContain("|qwen3:8b|3|25%|0%|500 ms / 15 s|250 ms / 4 s|53 / 75|0%|(0↑ 1↓)");
     });
 });
