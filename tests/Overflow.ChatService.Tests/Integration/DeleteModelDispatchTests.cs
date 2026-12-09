@@ -2,7 +2,7 @@ using CommandFlow;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Overflow.ChatService.Data;
-using Overflow.ChatService.Features.Models.Admin;
+using Overflow.ChatService.Features.Models.Commands;
 using Overflow.ChatService.Llm.Catalog;
 using Overflow.ChatService.Models;
 using Overflow.ChatService.Options;

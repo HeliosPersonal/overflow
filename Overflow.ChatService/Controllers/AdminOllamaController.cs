@@ -2,6 +2,8 @@ using CommandFlow;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Overflow.ChatService.Features.Models.Admin;
+using Overflow.ChatService.Features.Models.Commands;
+using Overflow.ChatService.Features.Models.Queries;
 using Overflow.ChatService.Http;
 
 namespace Overflow.ChatService.Controllers;

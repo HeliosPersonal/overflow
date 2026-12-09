@@ -1,7 +1,8 @@
 using CommandFlow;
+using Overflow.ChatService.Features.Models.Admin;
 using Overflow.ChatService.Llm.Catalog;
 
-namespace Overflow.ChatService.Features.Models.Admin;
+namespace Overflow.ChatService.Features.Models.Queries;
 
 public record ListAdminModelsQuery : IQuery<IReadOnlyList<AdminModelDto>>;
 

@@ -2,7 +2,7 @@ using CommandFlow;
 using CSharpFunctionalExtensions;
 using Overflow.ChatService.Llm.Catalog;
 
-namespace Overflow.ChatService.Features.Models.Admin;
+namespace Overflow.ChatService.Features.Models.Commands;
 
 public record DeleteModelCommand(string ModelId) : ICommand<UnitResult<ChatError>>;
 

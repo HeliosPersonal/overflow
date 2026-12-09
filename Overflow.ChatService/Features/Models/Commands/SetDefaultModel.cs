@@ -1,8 +1,9 @@
 using CommandFlow;
 using CSharpFunctionalExtensions;
+using Overflow.ChatService.Features.Models.Admin;
 using Overflow.ChatService.Llm.Catalog;
 
-namespace Overflow.ChatService.Features.Models.Admin;
+namespace Overflow.ChatService.Features.Models.Commands;
 
 public record SetDefaultModelCommand(string UserId, string ModelId) : ICommand<Result<AdminModelDto, ChatError>>;
 

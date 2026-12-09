@@ -1,4 +1,5 @@
-using Overflow.ChatService.Features.Models.Admin;
+using Overflow.ChatService.Features.Models.Commands;
+using Overflow.ChatService.Features.Models.Queries;
 using Overflow.ChatService.Llm.Ollama;
 using Overflow.ChatService.Models;
 using Overflow.ChatService.Tests.Infrastructure;
