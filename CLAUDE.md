@@ -24,7 +24,7 @@ cd webapp && npm install && npm run dev   # frontend
 ```
 Aspire dashboard `:18888`, app `:3000`. `webapp/.env.development` is committed and works out of the box — don't edit it for normal dev.
 AppHost starts an `ollama` container but does not pull models. Chat needs the default model (`ChatModels:Default`, `qwen3.5:4b`) pulled into it once, e.g. `docker exec <ollama-container> ollama pull qwen3.5:4b`.
-AppHost also starts a `searxng` container (`:8080`); web search needs a tool-capable model pulled once: `docker exec <ollama-container> ollama pull qwen3:8b`.
+AppHost also starts a `searxng` container (`:8080`); web search needs a tool-capable model pulled once: `docker exec <ollama-container> ollama pull qwen3:8b`. The `qwen3:8b` model entry is configured in `Overflow.ChatService/appsettings.Development.json` only (not the base file). Staging/production must add the same entry to their appsettings after pulling `qwen3:8b` into the shared Ollama, otherwise it is not listed and selecting it fails with `provider_error`.
 
 ## Hard rules
 

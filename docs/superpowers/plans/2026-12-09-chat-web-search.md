@@ -36,7 +36,7 @@ Backend test command pattern: `dotnet test tests/Overflow.ChatService.Tests --fi
 
 ## Decisions made at plan time (resolving the spec's open items)
 
-- Default tools model: `qwen3:8b` (`SupportsTools: true`, context 32768). It must be pulled into every Ollama (local container, and the shared one in `infra-production`) — a manual step, see Task 14.
+- Default tools model: `qwen3:8b` (`SupportsTools: true`, context 32768). It is configured in `Overflow.ChatService/appsettings.Development.json` only (ChatModels index 1, so the base default `qwen3.5:4b` stays at index 0); the base `appsettings.json` lists only `qwen3.5:4b`. It must be pulled into every Ollama (local container, and the shared one in `infra-production`), and staging/production must add the model entry to their appsettings after that pull — a manual step, see Task 14.
 - `Search:TimeoutSeconds` = 8, `Search:DailyLimit` = 50, `Search:MaxResults` = 5, `Search:SnippetChars` = 300, `Search:MaxQueryChars` = 256.
 - Deviation from spec: `Message.SearchQueries` is a `List<string>` mapped by Npgsql to a native `text[]` column (EF primitive collection), not jsonb. `Message.Sources` is jsonb (EF owned JSON collection).
 - Deviation from spec: SearXNG runs with its default engine set (only `formats` and `limiter` are overridden). Engine curation is deferred.
@@ -2548,7 +2548,7 @@ kubectl create secret generic searxng-secret -n apps-staging --from-literal=SEAR
 kubectl create secret generic searxng-secret -n apps-production --from-literal=SEARXNG_SECRET="$(openssl rand -hex 32)"
 ```
 
-- `qwen3:8b` must be pulled into the shared Ollama in `infra-production` before deploy, otherwise requests with web search fail with `provider_error`.
+- `qwen3:8b` must be pulled into the shared Ollama in `infra-production` before deploy, and the `qwen3:8b` model entry (`Id`, `Provider: ollama`, `DisplayName`, `ContextWindow: 32768`, `SupportsTools: true`) must be added to the ChatModels section of `appsettings.Staging.json` / `appsettings.Production.json`. Until both are done the model is not listed, and selecting it would otherwise fail with `provider_error`. Only `qwen3.5:4b` is in the base config.
 - `kubectl apply` does not prune; this change only adds resources, so no manual deletions are needed.
 - The SearXNG image tag is `latest`; pin a tag/digest and add it to Dependabot before production.
 
