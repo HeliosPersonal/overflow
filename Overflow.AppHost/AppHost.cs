@@ -41,6 +41,13 @@ var ollama = builder.AddContainer("ollama", "ollama/ollama", "latest")
 
 var ollamaReference = ollama.GetEndpoint("ollama");
 
+var searxng = builder.AddContainer("searxng", "searxng/searxng", "latest")
+    .WithBindMount("./searxng/settings.yml", "/etc/searxng/settings.yml", isReadOnly: true)
+    .WithEnvironment("SEARXNG_SECRET", Guid.NewGuid().ToString("N"))
+    .WithHttpEndpoint(port: 8080, targetPort: 8080, name: "searxng");
+
+var searxngReference = searxng.GetEndpoint("searxng");
+
 var profileService = builder.AddDotnetProject("profile-svc", "../Overflow.ProfileService")
     .WithReference(keycloak)
     .WithReference(profileDb)
@@ -80,11 +87,13 @@ var chatService = builder.AddDotnetProject("chat-svc", "../Overflow.ChatService"
     .WithReference(rabbitmq)
     .WithReference(redis, "chat-redis")
     .WithEnvironment("ChatProviders__Ollama__Url", ollamaReference)
+    .WithEnvironment("Search__Url", searxngReference)
     .WaitFor(keycloak)
     .WaitFor(chatDb)
     .WaitFor(rabbitmq)
     .WaitFor(redis)
-    .WaitFor(ollama);
+    .WaitFor(ollama)
+    .WaitFor(searxng);
 
 var yarp = builder
     .AddYarp("gateway")

@@ -1,0 +1,13 @@
+# Local-dev SearXNG settings. Internal only: no rate limiter, JSON API enabled.
+# The signing key is injected through the SEARXNG_SECRET environment variable (see AppHost.cs).
+use_default_settings: true
+
+server:
+  limiter: false
+  image_proxy: false
+
+search:
+  safe_search: 1
+  formats:
+    - html
+    - json
