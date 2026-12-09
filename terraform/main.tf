@@ -3,7 +3,7 @@
 # ====================================================================================
 # Creates Overflow's own resources inside the shared infrastructure-helios services:
 #
-#   PostgreSQL    → 8 databases (staging + production × 4 services)
+#   PostgreSQL    → 9 databases (staging + production × 4 services, plus 1 shared model catalog)
 #   RabbitMQ      → 2 vhosts (overflow-staging, overflow-production)
 #   TLS Secret    → copies cloudflare-origin cert to apps-staging / apps-production
 #   ConfigMaps    → Connection strings injected into apps-staging / apps-production
@@ -77,7 +77,8 @@ resource "null_resource" "create_postgres_databases" {
   triggers = {
     databases = join(",", sort(concat(
       values(local.pg_staging_dbs),
-      values(local.pg_production_dbs)
+      values(local.pg_production_dbs),
+      values(local.pg_shared_dbs)
     )))
     host            = local.postgres_host
     pw_hash         = sha256(var.pg_password)
@@ -96,7 +97,7 @@ resource "null_resource" "create_postgres_databases" {
 
       echo ">>> Using postgres pod: $PG_POD"
 
-      for DB in ${join(" ", concat(values(local.pg_staging_dbs), values(local.pg_production_dbs)))}; do
+      for DB in ${join(" ", concat(values(local.pg_staging_dbs), values(local.pg_production_dbs), values(local.pg_shared_dbs)))}; do
         echo ">>> Ensuring database: $DB"
         kubectl exec -n ${local.namespace_infra} "$PG_POD" \
           -- bash -c "PGPASSWORD='${var.pg_password}' psql -U postgres -tc \
