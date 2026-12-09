@@ -483,21 +483,21 @@ jobs:
       - name: 🧪 Smoke tests
         run: |
           sleep 10
-          kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
+          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://question-svc:8080/health || echo "⚠️ Health check failed"
-          kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
+          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://search-svc:8080/health || echo "⚠️ Health check failed"
-          kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
+          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://profile-svc:8080/health || echo "⚠️ Health check failed"
-          kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
+          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://stats-svc:8080/health || echo "⚠️ Health check failed"
-          kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
+          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://vote-svc:8080/health || echo "⚠️ Health check failed"
-          kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
+          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://estimation-svc:8080/health || echo "⚠️ Health check failed"
-          kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
+          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://notification-svc:8080/health || echo "⚠️ Health check failed"
-          kubectl run curl-test --image=curlimages/curl --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
+          kubectl run curl-test --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
             curl -f -m 5 http://overflow-webapp:3000/ || echo "⚠️ Health check failed"
 
       - name: 🧹 Cleanup old resources
