@@ -74,6 +74,7 @@ public sealed class FakeModelRegistry(FakeChatClient client) : IModelRegistry
 {
     public const string ModelA = "model-a";
     public const string ModelB = "model-b";
+    public const string ModelHidden = "model-hidden";
 
     public string DefaultModelId => ModelA;
 
@@ -81,7 +82,14 @@ public sealed class FakeModelRegistry(FakeChatClient client) : IModelRegistry
     [
         new() { Id = ModelA, Provider = "ollama", DisplayName = "A", ContextWindow = 8192 },
         new() { Id = ModelB, Provider = "ollama", DisplayName = "B", ContextWindow = 8192, SupportsTools = true },
+        new() { Id = ModelHidden, Provider = "ollama", DisplayName = "Hidden", ContextWindow = 8192, AdminOnly = true },
     ];
+
+    public ChatModelOptions? FindFor(string modelId, bool isAdmin) =>
+        Find(modelId) is { } m && (isAdmin || !m.AdminOnly) ? m : null;
+
+    public IReadOnlyList<ChatModelOptions> ModelsFor(bool isAdmin) =>
+        isAdmin ? Models : [.. Models.Where(m => !m.AdminOnly)];
 
     public ChatModelOptions? Find(string modelId) => Models.FirstOrDefault(m => m.Id == modelId);
 

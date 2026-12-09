@@ -1,5 +1,6 @@
 using Microsoft.Extensions.AI;
 using Overflow.ChatService.Llm;
+using Overflow.ChatService.Llm.Catalog;
 using Overflow.ChatService.Options;
 using OllamaSharp.Models;
 
@@ -7,17 +8,20 @@ namespace Overflow.ChatService.Tests.Unit;
 
 public class ModelRegistryTests
 {
-    private static ModelRegistry Create() => new(
-        Microsoft.Extensions.Options.Options.Create(new ChatModelsOptions
-        {
-            Default = "qwen3.5:4b",
-            Models =
-            [
-                new ChatModelOptions { Id = "qwen3.5:4b", Provider = "ollama", DisplayName = "Qwen", ContextWindow = 32768 },
-                new ChatModelOptions { Id = "llama3.2:3b", Provider = "ollama", DisplayName = "Llama", ContextWindow = 8192 },
-                new ChatModelOptions { Id = "qwen3:8b", Provider = "ollama", DisplayName = "Qwen 8B", ContextWindow = 32768, SupportsTools = true },
-            ],
-        }),
+    private static ChatModelsOptions Options() => new()
+    {
+        Default = "qwen3.5:4b",
+        Models =
+        [
+            new ChatModelOptions { Id = "qwen3.5:4b", Provider = "ollama", DisplayName = "Qwen", ContextWindow = 32768 },
+            new ChatModelOptions { Id = "llama3.2:3b", Provider = "ollama", DisplayName = "Llama", ContextWindow = 8192 },
+            new ChatModelOptions { Id = "qwen3:8b", Provider = "ollama", DisplayName = "Qwen 8B", ContextWindow = 32768, SupportsTools = true },
+            new ChatModelOptions { Id = "beta:1b", Provider = "ollama", DisplayName = "Beta", ContextWindow = 8192, AdminOnly = true },
+        ],
+    };
+
+    private static ModelRegistry Create(ModelSnapshotHolder? holder = null) => new(
+        holder ?? new ModelSnapshotHolder(ModelSnapshot.FromOptions(Options())),
         Microsoft.Extensions.Options.Options.Create(new OllamaProviderOptions { Url = "http://localhost:11434" }));
 
     [Fact]
@@ -118,5 +122,52 @@ public class ModelRegistryTests
         using var registry = Create();
 
         Assert.Null(registry.GetClient("qwen3.5:4b").GetService<FunctionInvokingChatClient>());
+    }
+
+    [Fact]
+    public void FindFor_HidesAdminOnlyModelsFromNonAdmins()
+    {
+        using var registry = Create();
+
+        Assert.Null(registry.FindFor("beta:1b", isAdmin: false));
+        Assert.NotNull(registry.FindFor("beta:1b", isAdmin: true));
+        Assert.NotNull(registry.FindFor("llama3.2:3b", isAdmin: false));
+        Assert.Null(registry.FindFor("missing", isAdmin: true));
+    }
+
+    [Fact]
+    public void ModelsFor_FiltersByRole()
+    {
+        using var registry = Create();
+
+        Assert.DoesNotContain(registry.ModelsFor(false), m => m.Id == "beta:1b");
+        Assert.Contains(registry.ModelsFor(true), m => m.Id == "beta:1b");
+    }
+
+    [Fact]
+    public void Registry_FollowsTheHolder_WhenTheSnapshotChanges()
+    {
+        var holder = new ModelSnapshotHolder(ModelSnapshot.FromOptions(Options()));
+        using var registry = Create(holder);
+        Assert.Equal("qwen3.5:4b", registry.DefaultModelId);
+
+        holder.Set(new ModelSnapshot([new ChatModelOptions { Id = "x", Provider = "ollama", DisplayName = "X", ContextWindow = 8192 }], "x"));
+
+        Assert.Equal("x", registry.DefaultModelId);
+        Assert.Null(registry.Find("llama3.2:3b"));
+    }
+
+    [Fact]
+    public void GetClient_IsRebuilt_WhenSupportsToolsChanges()
+    {
+        var holder = new ModelSnapshotHolder(new ModelSnapshot(
+            [new ChatModelOptions { Id = "m", Provider = "ollama", DisplayName = "M", ContextWindow = 8192 }], "m"));
+        using var registry = Create(holder);
+        Assert.Null(registry.GetClient("m").GetService<Microsoft.Extensions.AI.FunctionInvokingChatClient>());
+
+        holder.Set(new ModelSnapshot(
+            [new ChatModelOptions { Id = "m", Provider = "ollama", DisplayName = "M", ContextWindow = 8192, SupportsTools = true }], "m"));
+
+        Assert.NotNull(registry.GetClient("m").GetService<Microsoft.Extensions.AI.FunctionInvokingChatClient>());
     }
 }
