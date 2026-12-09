@@ -22,7 +22,7 @@
 | PostgreSQL | 5432         | All service databases                        |
 | RabbitMQ   | 5672 / 15672 | Message broker + management UI               |
 | Typesense  | 8108         | Search engine                                |
-| Keycloak   | 6001         | Identity provider (auto-imports local realm) |
+| Keycloak   | 6001         | Identity provider |
 
 ### Services
 
@@ -73,7 +73,7 @@ cd webapp && npm install && npm run dev
 
 ## Keycloak Local Realm
 
-On first run, Aspire auto-imports `docs/keycloak/overflow-local-realm.json` with pre-seeded test users:
+Import `docs/keycloak/overflow-local-realm.json` manually (see docs/KEYCLOAK_SETUP.md) for pre-seeded test users:
 
 | Email                         | Password                    | Role        |
 |-------------------------------|-----------------------------|-------------|

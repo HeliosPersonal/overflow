@@ -1,16 +1,11 @@
 'use client';
 
-import {Button} from "@heroui/button";
 
-export default function LoginButton() {
+
+import {LinkButton} from '@/components/ui/Button';export default function LoginButton() {
     return (
-        <Button
-            as="a"
-            href='/login?callbackUrl=/'
-            color='primary'
-            variant='bordered'
-        >
+        <LinkButton href='/login?callbackUrl=/' variant='outline' className='text-accent border-accent'>
             Login
-        </Button>
+        </LinkButton>
     );
 }

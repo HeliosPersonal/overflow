@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@heroui/button';
 import { signIn } from 'next-auth/react';
+import {Button} from '@/components/ui/Button';
 
 const GoogleIcon = () => (
     <svg viewBox="0 0 24 24" width="20" height="20" xmlns="http://www.w3.org/2000/svg">
@@ -44,7 +44,7 @@ export default function GoogleSignInButton({ callbackUrl = '/', label = 'Continu
 
     return (
         <Button
-            variant="bordered"
+            variant="outline"
             className="w-full"
             startContent={!isLoading && <GoogleIcon />}
             isLoading={isLoading}

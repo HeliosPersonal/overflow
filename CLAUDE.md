@@ -50,8 +50,8 @@ React 19, TypeScript, Tailwind 4, HeroUI, react-hook-form + zod, zustand, TipTap
 - **Server Actions** (`src/lib/actions/`, one file per domain) are the primary data layer; all backend calls go through **`fetchClient<T>()`** — prepends `API_URL`, attaches the session JWT, returns `{data, error}` (never throws), calls `notFound()` on 404.
 - **Profile enrichment**: questions/answers store only user IDs; resolve names at render via `fetchProfileMap()` (`src/lib/profiles.ts`).
 - Zod schemas in `src/lib/schemas/` (form validation + `z.infer` types). Zustand stores + hooks in `src/lib/hooks/`. WebSocket (planning poker) is read-only push via `useRoomWebSocket.ts`; mutations go through server actions.
-- Route groups: `(auth)` = bare layout, `(main)` = `LayoutShell`. `middleware.ts` redirects unauthed users off protected routes (e.g. `/questions/ask`, `/admin/*`) to `/auth-gate`.
-- **Styling**: HeroUI components + Tailwind 4 token classes (`bg-primary`, `text-foreground`, …). Color tokens in `src/lib/theme/colors.ts`; dark/light via `next-themes`. Full guide in `webapp/STYLE.md`.
+- Route groups: `(auth)` = bare layout, `(main)` = `LayoutShell`. `proxy.ts` redirects unauthed users off protected routes (e.g. `/questions/ask`, `/admin/*`) to `/auth-gate`.
+- **Styling**: HeroUI v3 (+ local wrappers in `src/components/ui/`) + Tailwind 4 token classes (`bg-accent`, `text-foreground`, …). Color tokens in `src/lib/theme/colors.ts` (generated to CSS vars by `src/lib/theme/css.ts`); dark/light via `next-themes`. Full guide in `webapp/STYLE.md`.
 
 ## Auth (Keycloak, `overflow` realm)
 

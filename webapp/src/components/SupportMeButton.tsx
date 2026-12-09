@@ -1,9 +1,9 @@
 'use client';
 
 import { Coffee } from 'lucide-react';
-import { Button } from '@heroui/button';
-import { Tooltip } from '@heroui/react';
 import { BUY_ME_A_COFFEE_URL } from '@/lib/constants';
+import {LinkButton} from '@/components/ui/Button';
+import Hint from '@/components/ui/Hint';
 
 type Props = {
     /**
@@ -37,18 +37,16 @@ export default function SupportMeButton({ variant = 'compact', collapsed = false
                 <p className="text-xs text-foreground-500 leading-relaxed">
                     If this project helps you, you can support its development.
                 </p>
-                <Button
-                    as="a"
+                <LinkButton
+                    variant="secondary"
                     {...LINK_PROPS}
                     size="sm"
-                    variant="flat"
-                    color="warning"
                     startContent={<Coffee size={14} />}
-                    className="w-full font-medium"
+                    className="bg-warning-soft text-warning-soft-foreground w-full font-medium"
                     aria-label="Buy me a coffee – support the project"
                 >
                     Buy me a coffee
-                </Button>
+                </LinkButton>
             </div>
         );
     }
@@ -72,9 +70,9 @@ export default function SupportMeButton({ variant = 'compact', collapsed = false
 
     if (collapsed) {
         return (
-            <Tooltip content="Buy me a coffee" placement="right">
+            <Hint content="Buy me a coffee" placement="right">
                 {linkContent}
-            </Tooltip>
+            </Hint>
         );
     }
 

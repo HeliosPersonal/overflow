@@ -20,6 +20,11 @@
 **/npm-debug.log
 **/obj
 **/secrets.dev.yaml
+**/.env.*
+webapp
+docs
+k8s
+tests
 **/values.dev.yaml
 LICENSE
 README.md

@@ -1,13 +1,13 @@
 import {useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
-import {Input, Textarea} from "@heroui/input";
-import {Button} from "@heroui/button";
 import {Profile} from "@/lib/types";
 import {useTransition} from "react";
 import {useRouter} from "next/navigation";
 import {editProfile} from "@/lib/actions/profile-actions";
 import {handleError, successToast} from "@/lib/util";
 import {editProfileSchema, EditProfileSchema} from "@/lib/schemas/editProfileSchema";
+import {Button} from '@/components/ui/Button';
+import {TextInput, TextAreaField} from '@/components/ui/Field';
 
 type Props = {
     profile: Profile;
@@ -41,27 +41,26 @@ export default function EditProfileForm({profile, setEditMode}: Props) {
 
     return (
         <form onSubmit={handleSubmit(onSubmit)} className='flex flex-col gap-5'>
-            <Input
+            <TextInput
                 {...register('displayName')}
                 label='Display name'
-                size='lg'
-                classNames={{ input: 'text-lg', label: 'text-base' }}
+                inputClassName='text-lg'
+                labelClassName='text-base'
                 isInvalid={!!errors.displayName}
                 errorMessage={errors.displayName?.message}
             />
-            <Textarea
+            <TextAreaField
                 {...register('description')}
                 label='Description'
-                size='lg'
                 rows={6}
-                classNames={{ input: 'text-lg', label: 'text-base' }}
+                inputClassName='text-lg'
+                labelClassName='text-base'
                 isInvalid={!!errors.description}
                 errorMessage={errors.description?.message}
             />
             <Button
                 isLoading={isSubmitting || pending}
                 isDisabled={isSubmitting || !isValid}
-                color='primary'
                 size='lg'
                 className='w-fit'
                 type='submit'

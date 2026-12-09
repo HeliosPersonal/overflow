@@ -1,226 +1,88 @@
-# Overflow — Quick Start
+# Quick Start
 
-### Related Documentation
-
-- [README](../README.md) — Project overview and architecture
-- [Infrastructure Overview](./INFRASTRUCTURE.md) — Full infrastructure reference
-- [Keycloak Setup](./KEYCLOAK_SETUP.md) — Realm/client configuration
-- [Infisical Setup](./INFISICAL_SETUP.md) — Secrets management
-- [AI Answer Service](../Overflow.DataSeederService/README.md) — Event-driven AI answer generation
-
----
-
-## Table of Contents
-
-1. [Local Development](#local-development)
-2. [Kubernetes Deployment](#kubernetes-deployment)
-3. [Environments & CI/CD](#environments--cicd)
-4. [Common Commands](#common-commands)
-
----
+Related: [README](../README.md) · [Infrastructure](./INFRASTRUCTURE.md) · [Network](./NETWORK_ARCHITECTURE.md) · [Keycloak](./KEYCLOAK_SETUP.md) · [Infisical](./INFISICAL_SETUP.md)
 
 ## Local Development
 
-### Prerequisites
-
-| Tool | Version | Purpose |
-|---|---|---|
-| [.NET SDK](https://dotnet.microsoft.com/download) | 10 | Backend services + Aspire |
-| [Node.js](https://nodejs.org/) | 22+ | Next.js webapp |
-| [Docker Desktop](https://www.docker.com/products/docker-desktop) | Latest | Containers for Aspire dependencies |
-
-### 1. Clone
+Prerequisites: .NET 11 SDK, Node.js 22+, Docker Desktop.
 
 ```bash
-git clone https://github.com/heliospersonal/overflow.git
-cd overflow
+# 1. Backend (Postgres, RabbitMQ, Redis, Typesense, Keycloak, all services, gateway on :8001)
+cd Overflow.AppHost && dotnet run
+
+# 2. Frontend
+cd webapp && npm install && npm run dev
 ```
 
-### 2. Start the backend
+- App: http://localhost:3000
+- Aspire dashboard: http://localhost:18888
+- Keycloak admin: http://localhost:6001/admin
 
-```bash
-cd Overflow.AppHost
-dotnet run
-```
+`webapp/.env.development` is committed and works as-is. Do not edit it for normal development.
 
-.NET Aspire starts **all backend microservices** plus their dependencies — PostgreSQL, RabbitMQ, Typesense, and Keycloak — in Docker. The Aspire Dashboard is available at **http://localhost:18888** for logs, traces, and health checks.
-
-### 3. Start the frontend
-
-```bash
-cd webapp
-npm install
-npm run dev
-```
-
-The app is available at **http://localhost:3000**.
-
-### 4. Environment configuration
-
-`webapp/.env.development` is committed and pre-configured for local Aspire development — no changes needed to get started.
-
-For local development **against the staging environment** (using staging Keycloak), see [KEYCLOAK_SETUP.md → Local Development](./KEYCLOAK_SETUP.md#local-development-setup).
-
-### Local URLs
-
-| | URL |
-|---|---|
-| App | http://localhost:3000 |
-| Aspire Dashboard | http://localhost:18888 |
-| Keycloak Admin (via Aspire) | http://localhost:6001/admin |
-
----
+To run the webapp against the **staging** Keycloak instead, see [KEYCLOAK_SETUP.md → Local Development Setup](./KEYCLOAK_SETUP.md#local-development-setup).
 
 ## Kubernetes Deployment
 
-### Prerequisites
+Shared infrastructure (Postgres, RabbitMQ, Typesense, Keycloak, Ollama, NGINX Ingress, Grafana Alloy, Cloudflare DDNS) lives in the separate `infrastructure-helios` repository. Deploy it first.
 
-| Tool | Purpose |
-|---|---|
-| `kubectl` | Kubernetes cluster access |
-| [Terraform](https://www.terraform.io/downloads.html) ≥ 1.5 | Infrastructure provisioning |
-| GitHub account with Actions enabled | CI/CD pipeline |
-| [Infisical](https://infisical.com) account | Secrets management |
-
-### Step 1 — Deploy shared infrastructure
-
-Shared infrastructure (PostgreSQL, RabbitMQ, Typesense, Keycloak, NGINX Ingress, Grafana Alloy, Cloudflare DDNS) lives in a separate repository:
+### 1. Shared infrastructure (infrastructure-helios)
 
 ```bash
-git clone git@github.com:heliospersonal/infrastructure-helios.git
 cd infrastructure-helios/terraform
-
 terraform init
-# Fill in terraform.tfvars and terraform.secret.tfvars (see infrastructure-helios README)
 terraform apply -var-file="terraform.tfvars" -var-file="terraform.secret.tfvars"
 ```
 
-> **SSL/TLS:** Cloudflare Full (Strict) using a Cloudflare Origin Certificate stored as `cloudflare-origin` TLS secret. It is automatically copied to app namespaces by the overflow/terraform step below.
+The Cloudflare Origin Certificate is stored as the `cloudflare-origin` TLS secret. Overflow's Terraform copies it into the app namespaces.
 
-### Step 2 — Deploy project infrastructure
+### 2. Project infrastructure (this repo)
 
-Per-environment databases, RabbitMQ vhosts, and ConfigMaps:
+Creates per-environment databases, RabbitMQ vhosts, and the `overflow-infra-config` ConfigMap:
 
 ```bash
-cd overflow/terraform
+cd terraform
 terraform init
 cp terraform.tfvars.example terraform.secret.tfvars
 # Fill in pg_password, rabbit_password, typesense_api_key
 terraform apply -var-file="terraform.secret.tfvars"
 ```
 
-### Step 3 — Configure secrets in Infisical
+### 3. Secrets in Infisical
 
-Add all secrets to Infisical under the `staging` and `production` environments.  
-See [INFISICAL_SETUP.md → Complete Secret Inventory](./INFISICAL_SETUP.md#complete-secret-inventory) for the full list of 33 secrets.
+Add all secrets under the `staging` and `production` Infisical environments. Full list: [INFISICAL_SETUP.md → Complete Secret Inventory](./INFISICAL_SETUP.md#complete-secret-inventory).
 
-Infisical will **automatically sync** these 10 secrets to GitHub Actions:
+The CI pipeline needs these GitHub Actions secrets, which Infisical syncs automatically from the `/infisical` and `/infra` folders:
 
-| GitHub Actions Secret | Source |
-|---|---|
-| `INFISICAL_CLIENT_ID` | Infisical bootstrap |
-| `INFISICAL_CLIENT_SECRET` | Infisical bootstrap |
-| `INFISICAL_PROJECT_ID` | Infisical bootstrap |
-| `ARM_CLIENT_ID` | Azure service principal |
-| `ARM_CLIENT_SECRET` | Azure service principal |
-| `ARM_TENANT_ID` | Azure tenant |
-| `ARM_SUBSCRIPTION_ID` | Azure subscription |
-| `PG_PASSWORD` | PostgreSQL admin password |
-| `RABBIT_PASSWORD` | RabbitMQ admin password |
-| `TYPESENSE_API_KEY` | Typesense API key |
+- `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `INFISICAL_PROJECT_ID`
+- `ARM_CLIENT_ID`, `ARM_CLIENT_SECRET`, `ARM_TENANT_ID`, `ARM_SUBSCRIPTION_ID`
+- `PG_PASSWORD`, `RABBIT_PASSWORD`, `TYPESENSE_API_KEY`
 
-### Step 4 — Configure Keycloak
+### 4. Keycloak
 
-Follow [KEYCLOAK_SETUP.md](./KEYCLOAK_SETUP.md) to create the `overflow-staging` / `overflow-production` realms and their clients (`overflow-web`, `overflow-admin`, `overflow-services`).
+Follow [KEYCLOAK_SETUP.md](./KEYCLOAK_SETUP.md) to create the `overflow` (production) and `overflow-staging` realms and their clients. For Google sign-in, also follow [GOOGLE_AUTH_SETUP.md](./GOOGLE_AUTH_SETUP.md).
 
-### Step 5 — Deploy
+### 5. Deploy
 
-Push to the appropriate branch to trigger the CI/CD pipeline:
+Push to a branch, or run the workflow manually (GitHub Actions → `workflow_dispatch`):
 
 | Branch | Environment | Namespace |
 |---|---|---|
 | `development` | Staging | `apps-staging` |
 | `main` | Production | `apps-production` |
 
-Or trigger manually via **GitHub → Actions → workflow_dispatch**.
-
-The pipeline:
-1. Builds Docker images and pushes to GHCR
-2. Runs `terraform apply` for project infrastructure
-3. Applies Kustomize overlays with `kubectl apply -k`
-
----
-
-## Environments & CI/CD
-
-|                       | Local                  | Staging                          | Production                       |
-|-----------------------|------------------------|----------------------------------|----------------------------------|
-| **URL**               | http://localhost:3000  | https://staging.devoverflow.org  | https://devoverflow.org          |
-| **Aspire Dashboard**  | http://localhost:18888 | —                                | —                                |
-| **Keycloak**          | http://localhost:6001  | https://keycloak.devoverflow.org | https://keycloak.devoverflow.org |
-| **Branch**            | —                      | `development`                    | `main`                           |
-| **K8s namespace**     | —                      | `apps-staging`                   | `apps-production`                |
-| **Infisical env**     | —                      | `staging`                        | `production`                     |
-| **AI Answer Service** | ✅                      | ✅                                | ❌                                |
-
----
+The pipeline builds and pushes images to GHCR, runs Terraform for project infrastructure, then applies the Kustomize overlay with `kubectl apply -k`. See [INFRASTRUCTURE.md](./INFRASTRUCTURE.md#deployment-pipeline).
 
 ## Common Commands
 
-### Local development
-
 ```bash
-# Start backend (all services + dependencies)
+# Local
 cd Overflow.AppHost && dotnet run
-
-# Start frontend
 cd webapp && npm run dev
 
-# Run tests
-dotnet test Overflow.slnx
-```
-
-### Kubernetes
-
-```bash
-# List pods
+# Kubernetes
 kubectl get pods -n apps-staging
-
-# Follow logs for a service
 kubectl logs -n apps-staging -l app=question-svc -f
-
-# Restart a deployment
 kubectl rollout restart deployment/question-svc -n apps-staging
-
-# Port-forward for local debugging
 kubectl port-forward svc/question-svc 8080:8080 -n apps-staging
 ```
-
-### Terraform
-
-```bash
-# Shared infrastructure (infrastructure-helios repo)
-cd infrastructure-helios/terraform
-terraform plan  -var-file="terraform.tfvars" -var-file="terraform.secret.tfvars"
-terraform apply -var-file="terraform.tfvars" -var-file="terraform.secret.tfvars"
-
-# Project-specific infrastructure (this repo)
-cd overflow/terraform
-terraform plan  -var-file="terraform.secret.tfvars"
-terraform apply -var-file="terraform.secret.tfvars"
-```
-
----
-
-## Further Reading
-
-| Document                                                     | Description                                              |
-|--------------------------------------------------------------|----------------------------------------------------------|
-| [Infrastructure](./INFRASTRUCTURE.md)                        | Architecture deep-dive, request flow, ingress routing    |
-| [Network Architecture](./NETWORK_ARCHITECTURE.md)            | Detailed network diagrams and connection flows           |
-| [Keycloak Setup](./KEYCLOAK_SETUP.md)                        | Realm/client config, audience mappers, Google SSO        |
-| [Google Auth Setup](./GOOGLE_AUTH_SETUP.md)                  | Google OAuth via Keycloak Identity Brokering             |
-| [Infisical Setup](./INFISICAL_SETUP.md)                      | All 33 secrets, how they flow from Infisical to services |
-| [AI Answer Service](../Overflow.DataSeederService/README.md) | Event-driven AI answer generation                        |
-| [Kubernetes Manifests](../k8s/README.md)                     | Kustomize structure and manifest reference               |
-| [Terraform](../terraform/README.md)                          | Project-specific Terraform reference                     |

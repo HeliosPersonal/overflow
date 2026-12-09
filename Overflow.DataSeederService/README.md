@@ -16,7 +16,7 @@ Consumes `QuestionCreated` events via RabbitMQ, generates answers using
 
 |                  |                                                                       |
 |------------------|-----------------------------------------------------------------------|
-| **Type**         | .NET 10 Web App (Wolverine message handler)                           |
+| **Type**         | .NET 11 Web App (Wolverine message handler)                           |
 | **Purpose**      | Automatically answer user questions with AI-generated content         |
 | **LLM**          | OllamaSharp → Ollama (model configured via `LlmModel`)                |
 | **AI User**      | Single Keycloak account (display name configured via `AiDisplayName`) |

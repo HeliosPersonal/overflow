@@ -1,4 +1,19 @@
-import {addToast} from "@heroui/toast";
+import {toast} from "@heroui/react";
+
+
+type ToastColor = 'default' | 'primary' | 'success' | 'warning' | 'danger';
+
+/** Thin wrapper over HeroUI v3 `toast()` keeping the `{title, description, color}` call shape. */
+export function addToast({title, description, color = 'default'}: {
+    title: string | number;
+    description?: string;
+    color?: ToastColor;
+}) {
+    return toast(String(title), {
+        description,
+        variant: color === 'primary' ? 'accent' : color,
+    });
+}
 
 export function errorToast(error: {message: string, status?: number}) {
     return addToast({

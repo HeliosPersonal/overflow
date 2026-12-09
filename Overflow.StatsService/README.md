@@ -8,7 +8,7 @@ Aggregate platform statistics — trending tags and top users, built from event-
 
 |               |                                                      |
 |---------------|------------------------------------------------------|
-| **Type**      | .NET 10 ASP.NET Core (Minimal API)                   |
+| **Type**      | .NET 11 ASP.NET Core (Minimal API)                   |
 | **Database**  | PostgreSQL via Marten (document store + event store) |
 | **Messaging** | Wolverine — subscribes to events via RabbitMQ        |
 | **Auth**      | None (public read-only endpoints)                    |

@@ -1,9 +1,9 @@
-import {Spinner} from "@heroui/spinner";
+import LoadingSpinner from '@/components/ui/LoadingSpinner';
 
 export default function Loading() {
     return (
         <div className='h-full flex items-center justify-center'>
-            <Spinner color='primary' label='Loading...' />
+            <LoadingSpinner label='Loading...' />
         </div>
     );
 }

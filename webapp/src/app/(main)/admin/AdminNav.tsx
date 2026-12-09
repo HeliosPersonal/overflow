@@ -1,8 +1,8 @@
 'use client';
 
-import {Tab, Tabs} from "@heroui/tabs";
 import {usePathname, useRouter} from "next/navigation";
 import {Users, Tag, Shield} from "lucide-react";
+import {Tabs} from '@heroui/react';
 
 const tabs = [
     {key: '/admin/users', label: 'Users', icon: Users},
@@ -24,20 +24,21 @@ export default function AdminNav() {
             <Tabs
                 selectedKey={activeTab}
                 onSelectionChange={(key) => router.push(String(key))}
-                variant="underlined"
-                classNames={{tabList: "gap-4", tab: "pb-3"}}
+                variant="secondary"
             >
-                {tabs.map(({key, label, icon: Icon}) => (
-                    <Tab
-                        key={key}
-                        title={
-                            <div className="flex items-center gap-2">
-                                <Icon className="h-4 w-4"/>
-                                <span>{label}</span>
-                            </div>
-                        }
-                    />
-                ))}
+                <Tabs.ListContainer>
+                    <Tabs.List aria-label="Admin sections" className="gap-4">
+                        {tabs.map(({key, label, icon: Icon}) => (
+                            <Tabs.Tab key={key} id={key} className="pb-3">
+                                <div className="flex items-center gap-2">
+                                    <Icon className="h-4 w-4"/>
+                                    <span>{label}</span>
+                                </div>
+                                <Tabs.Indicator/>
+                            </Tabs.Tab>
+                        ))}
+                    </Tabs.List>
+                </Tabs.ListContainer>
             </Tabs>
         </div>
     );

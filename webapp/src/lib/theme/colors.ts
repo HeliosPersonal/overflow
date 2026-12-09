@@ -2,13 +2,14 @@
  * ─── Overflow Color Palette ──────────────────────────────────────────────────
  *
  * Single source of truth for every color used in the app.
- * Edit palettes here → hero.ts (Tailwind/HeroUI plugin) and any JS code
- * that needs raw hex values all pull from this file.
+ * Edit palettes here → `css.ts` turns them into the CSS variables HeroUI v3
+ * reads (`--accent`, `--surface`, …) plus the numbered-scale aliases used by
+ * the app (`bg-primary-100`, `text-foreground-400`, `bg-content2`, …), and any
+ * JS code that needs raw hex values imports them from this file.
  *
- * Each semantic palette follows HeroUI's ColorScale shape:
- *   50–900 shades  +  DEFAULT  +  foreground (contrast text)
+ * Each semantic palette: 50–900 shades + DEFAULT + foreground (contrast text)
  *
- * @see https://www.heroui.com/docs/customization/colors
+ * @see https://www.heroui.com/docs/react/getting-started/theming
  * ─────────────────────────────────────────────────────────────────────────────
  */
 
@@ -107,7 +108,7 @@ export const zinc = {
 } as const;
 
 // ── Theme-specific compositions ─────────────────────────────────────────────
-// These combine the raw palettes above into the shapes hero.ts needs.
+// These combine the raw palettes above into the shapes css.ts needs.
 
 export const lightTheme = {
   background: "#FFFFFF",

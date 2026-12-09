@@ -1,5 +1,5 @@
-import {Button} from "@heroui/button";
 import Link from "next/link";
+import {Button} from '@/components/ui/Button';
 
 export default function NotFound() {
     return (
@@ -10,7 +10,7 @@ export default function NotFound() {
                     Sorry, the page you are looking for doesn&#39;t exist
                 </p>
                 <Link href='/'>
-                    <Button color='primary'>Go Home</Button>
+                    <Button>Go Home</Button>
                 </Link>
             </div>
         </div>

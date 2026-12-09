@@ -19,14 +19,20 @@
 8. [Theme Parity (Light / Dark)](#8-theme-parity-light--dark)
 9. [globals.css Utilities to Add](#9-globalscss-utilities-to-add)
 10. [Pre-Ship Checklist](#10-pre-ship-checklist)
+11. [HeroUI v3 usage notes](#11-heroui-v3-usage-notes)
 
 ---
 
 ## 0. Colour Palette
 
 > **Source of truth:** `src/lib/theme/colors.ts`. Do not hardcode hex values anywhere else.  
-> `src/app/hero.ts` imports from this file and wires colors into HeroUI / Tailwind.  
-> Use HeroUI token classes (`bg-primary`, `text-danger`, `bg-content2`, etc.) so both themes work automatically.
+> HeroUI **v3** theming is CSS-variable based (no Tailwind plugin, no provider). `src/lib/theme/css.ts`
+> turns `colors.ts` into CSS variables (`--accent`, `--surface`, `--field-background`, … plus the
+> numbered aliases `--primary-500`, `--foreground-400`, `--content2`, …) which the root layout injects
+> as an unlayered `<style>`; `globals.css` imports `@heroui/styles` and maps the aliases to Tailwind
+> via `@theme inline`. Dark/light is the `.dark` class set by `next-themes`.
+> Use token classes (`bg-primary`, `text-danger`, `bg-content2`, `text-foreground-400`, `bg-accent`, `text-muted`)
+> so both themes work automatically. In v3 naming `primary` ≡ `accent` (both resolve to the brand colour).
 
 ---
 
@@ -121,8 +127,8 @@ For subtle tinted backgrounds use the `/10`–`/20` opacity modifier:
 | Token | Value | Use |
 |-------|-------|-----|
 | `divider` | `rgba(0,0,0,0.12)` / `rgba(255,255,255,0.12)` | `border-divider` for subtle HR-style lines |
-| `focus` | `brand[500]` / `brand[400]` | Applied automatically by HeroUI focus-visible — use `ring-primary` in custom components |
-| `overlay` | `#000000` | Modal backdrops via HeroUI — do not override |
+| `focus` | `brand[500]` / `brand[400]` | `--focus`, applied automatically by HeroUI focus-visible — use `ring-primary` in custom components |
+| `overlay` | `content1` | `--overlay` surface for popovers/modals/menus; backdrop is `--backdrop` — do not override |
 
 ---
 
@@ -408,12 +414,9 @@ Sidebar chrome is `bg-content1`. Active item is `bg-content3` — one step light
 the surrounding items which share the `bg-content1` base.
 
 ```tsx
-classNames={{
-    base: pathname.startsWith(href)
-        ? 'bg-content3 shadow-raise-sm rounded-xl text-foreground-800'
-        : 'hover:bg-content2 rounded-xl text-foreground-500',
-    title: 'text-base font-medium',
-}}
+className={pathname.startsWith(href)
+    ? 'bg-content3 shadow-raise-sm rounded-xl text-foreground-800'
+    : 'hover:bg-content2 rounded-xl text-foreground-500'}
 ```
 
 No `border-r` on the aside — `bg-content1` sidebar next to `bg-background` main canvas is the separator.
@@ -502,11 +505,7 @@ Tables hold dense data — recessed into their parent card.
 
 ```tsx
 <div className="bg-content1 rounded-xl shadow-inset-md overflow-hidden">
-  <Table removeWrapper classNames={{
-    th: 'bg-content1 text-foreground-400 uppercase text-xs tracking-wide',
-    td: 'text-foreground-600',
-    tr: 'hover:bg-content2 transition-colors duration-150 cursor-pointer',
-  }}>
+  <table className="w-full text-sm">   {/* plain <table>; th/td use text-foreground-400 / -600 */}
 ```
 
 ---
@@ -537,13 +536,12 @@ Tables hold dense data — recessed into their parent card.
 ### 7.10 Buttons
 
 ```tsx
-// Primary — raised, pressed = sunken
-<Button color="primary"
-        className="shadow-raise-sm hover:shadow-raise-md active:shadow-inset-sm
+// Primary (v3 default variant) — raised, pressed = sunken
+<Button className="shadow-raise-sm hover:shadow-raise-md active:shadow-inset-sm
                    transition-shadow duration-150" />
 
-// Flat / ghost
-<Button variant="flat"
+// Secondary / ghost  (v3 variants: primary | secondary | tertiary | outline | ghost | danger | danger-soft)
+<Button variant="secondary"
         className="bg-content2 hover:shadow-raise-sm transition-shadow duration-150" />
 ```
 
@@ -554,7 +552,7 @@ Tables hold dense data — recessed into their parent card.
 Chips live inside `bg-content2` cards → use `bg-content3` so they are one step lighter:
 
 ```tsx
-<Chip variant='flat' size='sm'
+<Chip variant='soft' size='sm'
       className='bg-content3 text-foreground-600 hover:bg-content4 transition-colors'>
   {slug}
 </Chip>
@@ -715,3 +713,12 @@ Run through this before merging any UI change:
 - [ ] No raw `bg-white`, `dark:bg-[#…]`, `text-white`, `text-black` in component JSX
 - [ ] No `transition-all` — use specific transition properties (`transition-shadow`, `transition-colors`)
 
+---
+
+## 11. HeroUI v3 usage notes
+
+- **Import from `@heroui/react`** only (compound components: `Card.Header`, `Tabs.Tab`, `Modal.Dialog`, …). No provider; client-side `href` navigation goes through `RouterProvider` in `Providers.tsx`.
+- **Variants / colours:** Button `primary|secondary|tertiary|outline|ghost|danger|danger-soft`; Chip `variant primary|secondary|tertiary|soft` + `color accent|default|success|warning|danger`; no `color="primary"`, `radius`, `isLoading`, `startContent`.
+- **Interaction props are React Aria:** `onPress` (not `onClick`), `isDisabled`, `isPending`; selection uses `id` (not `key`) + `textValue`.
+- **Local wrappers in `src/components/ui/`** cover what v3 dropped: `Button` (`isLoading`/`startContent`/`endContent`) and `LinkButton`, `TextInput`/`TextAreaField` (label, description, error, prefix/suffix, react-hook-form `register` spread), `SelectField`, `Switch`, `Checkbox`, `Dialog` (modal), `Hint` (tooltip), `LoadingSpinner`, `Snippet`. `addToast({title, description, color})` lives in `src/lib/toast.ts`.
+- Disclosure state: `useOverlayState()` (`isOpen`, `open`, `close`) replaces `useDisclosure`.

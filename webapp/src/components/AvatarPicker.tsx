@@ -1,12 +1,14 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { Button, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from '@heroui/react';
 import {
     generateAvatarUrl,
     AVATAR_FEATURES,
     type AvatarOptions,
 } from '@/lib/avatar';
+import AvatarImage from "@/components/AvatarImage";
+import {Button} from '@/components/ui/Button';
+import Dialog from '@/components/ui/Dialog';
 
 type Props = {
     value?: string | null;
@@ -114,25 +116,23 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
         <>
             {children({ avatarSrc: displaySrc, onOpen: handleOpen })}
 
-            <Modal
+            <Dialog
                 isOpen={open}
-                onOpenChange={setOpen}
-                size="4xl"
+                onClose={() => setOpen(false)}
+                title="Choose Your Avatar"
                 backdrop="blur"
-                scrollBehavior="inside"
-                classNames={{
-                    base: 'bg-content2 max-h-[90vh]',
-                    header: 'border-b border-content3',
-                    footer: 'border-t border-content3',
-                    body: 'p-0',
-                }}
+                size="lg"
+                className="sm:max-w-4xl bg-content2 max-h-[90vh]"
+                bodyClassName="p-0"
+                footer={<>
+                    <Button variant="secondary" onPress={() => setOpen(false)}>Cancel</Button>
+                    <Button onPress={handleConfirm}>Save Avatar</Button>
+                </>}
             >
-                <ModalContent>
-                    <ModalHeader>Choose Your Avatar</ModalHeader>
-                    <ModalBody>
+                <div>
                         {/* ── Pinned preview ── */}
                         <div className="sticky top-0 z-10 bg-content2 border-b border-content3 px-5 py-4 flex items-center gap-4">
-                            <img
+                            <AvatarImage
                                 src={previewSrc}
                                 alt="Avatar preview"
                                 className="h-28 w-28 rounded-full border-3 border-primary/40 shrink-0"
@@ -141,7 +141,7 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
                                 <p className="text-sm text-foreground-500">
                                     Customize your look below or let fate decide.
                                 </p>
-                                <Button variant="flat" size="sm" className="w-fit" onPress={handleRandomize}>
+                                <Button variant="secondary" size="sm" className="w-fit" onPress={handleRandomize}>
                                     🎲 Randomize
                                 </Button>
                             </div>
@@ -197,7 +197,7 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
                                                                     : 'ring-transparent hover:ring-foreground-300'
                                                             }`}
                                                         >
-                                                            <img
+                                                            <AvatarImage
                                                                 src={generateAvatarUrl(effectiveSeed, { ...currentOptions, [def.key]: [v] })}
                                                                 alt={v}
                                                                 className="h-12 w-12"
@@ -251,13 +251,8 @@ export default function AvatarPicker({ value, seed, onChange, children }: Props)
                                 </div>
                             </div>
                         </div>
-                    </ModalBody>
-                    <ModalFooter>
-                        <Button variant="flat" onPress={() => setOpen(false)}>Cancel</Button>
-                        <Button color="primary" onPress={handleConfirm}>Save Avatar</Button>
-                    </ModalFooter>
-                </ModalContent>
-            </Modal>
+                </div>
+            </Dialog>
         </>
     );
 }

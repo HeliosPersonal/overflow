@@ -8,7 +8,7 @@ Questions, answers, and tags API — the core content service for Overflow.
 
 |               |                                                            |
 |---------------|------------------------------------------------------------|
-| **Type**      | .NET 10 ASP.NET Core (Controllers + CommandFlow CQRS)      |
+| **Type**      | .NET 11 ASP.NET Core (Controllers + CommandFlow CQRS)      |
 | **Database**  | PostgreSQL via EF Core (`questionDb`)                      |
 | **Messaging** | Wolverine — publishes events via RabbitMQ (durable outbox) |
 | **Auth**      | Keycloak JWT                                               |

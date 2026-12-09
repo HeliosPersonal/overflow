@@ -2,8 +2,11 @@ using Overflow.Common;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
+#pragma warning disable ASPIRECERTIFICATES001
 var keycloak = builder
     .AddKeycloak("keycloak", 6001)
+    .WithoutHttpsCertificate()
+#pragma warning restore ASPIRECERTIFICATES001
     .WithDataVolume("keycloak-data")
     .WithEnvironment("KC_HTTP_ENABLED", "true")
     .WithEnvironment("KC_HOSTNAME_STRICT", "false")
@@ -23,7 +26,8 @@ var typesense = builder.AddContainer("typesense", "typesense/typesense", "29.0")
     .WithArgs("--data-dir", "/data", "--api-key", typesenseApiKey, "--enable-cors")
     .WithVolume("typesense-data", "/data")
     .WithEnvironment("TYPESENSE_OPTIONS__API_KEY", typesenseApiKey)
-    .WithHttpEndpoint(8108, 8108, name: "typesense");
+    .WithHttpEndpoint(8108, 8108, name: "typesense")
+    .WithHttpHealthCheck("/health", endpointName: "typesense");
 
 var typesenseReference = typesense.GetEndpoint("typesense");
 
@@ -46,7 +50,7 @@ var redis = builder
 #pragma warning restore ASPIRECERTIFICATES001
     .WithDataVolume("redis-data");
 
-var questionService = builder.AddProject<Projects.Overflow_QuestionService>("question-svc")
+var questionService = builder.AddDotnetProject("question-svc", "../Overflow.QuestionService")
     .WithReference(keycloak)
     .WithReference(questionDb)
     .WithReference(rabbitmq)
@@ -56,7 +60,7 @@ var questionService = builder.AddProject<Projects.Overflow_QuestionService>("que
     .WaitFor(rabbitmq)
     .WaitFor(redis);
 
-var searchService = builder.AddProject<Projects.Overflow_SearchService>("search-svc")
+var searchService = builder.AddDotnetProject("search-svc", "../Overflow.SearchService")
     .WithEnvironment("TypesenseOptions__ConnectionUrl", typesenseReference)
     .WithEnvironment("TypesenseOptions__ApiKey", typesenseApiKey)
     .WithEnvironment("TypesenseOptions__CollectionName", "local_questions")
@@ -65,7 +69,7 @@ var searchService = builder.AddProject<Projects.Overflow_SearchService>("search-
     .WaitFor(typesense)
     .WaitFor(rabbitmq);
 
-var profileService = builder.AddProject<Projects.Overflow_ProfileService>("profile-svc")
+var profileService = builder.AddDotnetProject("profile-svc", "../Overflow.ProfileService")
     .WithReference(keycloak)
     .WithReference(profileDb)
     .WithReference(rabbitmq)
@@ -73,7 +77,7 @@ var profileService = builder.AddProject<Projects.Overflow_ProfileService>("profi
     .WaitFor(profileDb)
     .WaitFor(rabbitmq);
 
-var statService = builder.AddProject<Projects.Overflow_StatsService>("stat-svc")
+var statService = builder.AddDotnetProject("stat-svc", "../Overflow.StatsService")
     .WithReference(statDb)
     .WithReference(rabbitmq)
     .WithReference(redis, "stat-redis")
@@ -81,14 +85,14 @@ var statService = builder.AddProject<Projects.Overflow_StatsService>("stat-svc")
     .WaitFor(rabbitmq)
     .WaitFor(redis);
 
-var voteService = builder.AddProject<Projects.Overflow_VoteService>("vote-svc")
+var voteService = builder.AddDotnetProject("vote-svc", "../Overflow.VoteService")
     .WithReference(voteDb)
     .WithReference(rabbitmq)
     .WaitFor(keycloak)
     .WaitFor(voteDb)
     .WaitFor(rabbitmq);
 
-var estimationService = builder.AddProject<Projects.Overflow_EstimationService>("estimation-svc")
+var estimationService = builder.AddDotnetProject("estimation-svc", "../Overflow.EstimationService")
     .WithReference(keycloak)
     .WithReference(estimationDb)
     .WithReference(redis, "estimation-redis")
@@ -97,7 +101,7 @@ var estimationService = builder.AddProject<Projects.Overflow_EstimationService>(
     .WaitFor(estimationDb)
     .WaitFor(redis);
 
-var notificationService = builder.AddProject<Projects.Overflow_NotificationService>("notification-svc")
+var notificationService = builder.AddDotnetProject("notification-svc", "../Overflow.NotificationService")
     .WithReference(keycloak)
     .WithReference(rabbitmq)
     .WaitFor(keycloak)
@@ -125,7 +129,7 @@ var ollama = builder.AddContainer("ollama", "ollama/ollama", "latest")
 
 var ollamaReference = ollama.GetEndpoint("ollama");
 
-var dataSeeder = builder.AddProject<Projects.Overflow_DataSeederService>("data-seeder-svc")
+var dataSeeder = builder.AddDotnetProject("data-seeder-svc", "../Overflow.DataSeederService")
     .WithReference(keycloak)
     .WithReference(rabbitmq)
     .WithEnvironment("AiAnswerOptions__QuestionServiceUrl", yarp.GetEndpoint("http"))
@@ -137,7 +141,7 @@ var dataSeeder = builder.AddProject<Projects.Overflow_DataSeederService>("data-s
     .WaitFor(profileService)
     .WaitFor(ollama);
 
-var webapp = builder.AddNpmApp("webapp", "../webapp", "dev")
+var webapp = builder.AddJavaScriptApp("webapp", "../webapp", "dev")
     .WithReference(keycloak)
     .WithHttpEndpoint(env: "PORT", port: 3000, targetPort: 4000);
 

@@ -1,7 +1,7 @@
 import {Editor} from "@tiptap/core";
 import {useEditorState} from "@tiptap/react";
 import {Bold, Code, Italic, Link as LinkIcon, Strikethrough} from "lucide-react";
-import {Button} from "@heroui/button";
+import {Button} from '@/components/ui/Button';
 
 type Props = {
     editor: Editor | null;
@@ -59,10 +59,9 @@ export default function MenuBar({editor}: Props) {
                 <Button
                     key={index}
                     type='button'
-                    radius='sm'
                     size='sm'
                     isIconOnly
-                    color={option.pressed ? 'primary' : 'default'}
+                    variant={option.pressed ? 'primary' : 'secondary'}
                     onPress={option.onClick}
                 >
                     {option.icon}

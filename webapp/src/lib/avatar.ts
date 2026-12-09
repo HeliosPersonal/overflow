@@ -1,5 +1,9 @@
-import { createAvatar } from '@dicebear/core';
-import { avataaars } from '@dicebear/collection';
+import { Avatar, Style } from '@dicebear/core';
+import avataaarsDefinition from '@dicebear/styles/avataaars.json';
+
+// DiceBear 11 ships style definitions as JSON (@dicebear/styles) and renders them with
+// `new Avatar(new Style(def), options)`. The Style is parsed once and reused.
+const avataaarsStyle = new Style(avataaarsDefinition);
 
 /* ── Feature definitions ───────────────────────────────────────────── */
 
@@ -33,26 +37,55 @@ export type AvatarOptions = {
 
 /* ── Generation ────────────────────────────────────────────────────── */
 
+// Persisted avatar options (profiles store them as JSON) use the DiceBear 9 key names.
+// DiceBear 11 renamed them (`<name>Variant`, `<colorGroup>Color`, `clothing` -> `clothes`,
+// colors are `#`-prefixed), so translate at generation time and keep stored data valid.
+const VARIANT_KEY: Record<string, string> = {
+    eyes: 'eyesVariant',
+    eyebrows: 'eyebrowsVariant',
+    mouth: 'mouthVariant',
+    top: 'topVariant',
+    accessories: 'accessoriesVariant',
+    clothing: 'clothesVariant',
+    facialHair: 'facialHairVariant',
+};
+
+const COLOR_KEY: Record<string, string> = {
+    hairColor: 'hairColor',
+    accessoriesColor: 'accessoriesColor',
+    clothesColor: 'clothesColor',
+    facialHairColor: 'facialHairColor',
+    skinColor: 'skinColor',
+};
+
+const toList = (v: string | string[]) => (Array.isArray(v) ? v : [v]);
+const toHex = (c: string) => (c.startsWith('#') ? c : `#${c}`);
+
 export function generateAvatarUrl(seed: string, options?: AvatarOptions): string {
     const opts: Record<string, unknown> = {
         seed: options?.seed ?? seed,
-        radius: 50,
+        borderRadius: 50,
     };
 
     if (options) {
         for (const [k, v] of Object.entries(options)) {
-            if (k === 'seed' || k === 'style') continue;
-            if (v !== undefined) opts[k] = v;
+            if (v === undefined) continue;
+            if (VARIANT_KEY[k]) opts[VARIANT_KEY[k]] = toList(v);
+            else if (COLOR_KEY[k]) opts[COLOR_KEY[k]] = toList(v).map(toHex);
         }
     }
 
     // When the user explicitly selects accessories or facial hair, force probability to
     // 100% so the selection always renders (DiceBear defaults both to 10%).
-    if (opts.accessories) opts.accessoriesProbability = 100;
-    if (opts.facialHair) opts.facialHairProbability = 100;
+    if (opts.accessoriesVariant) opts.accessoriesProbability = 100;
+    if (opts.facialHairVariant) opts.facialHairProbability = 100;
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return createAvatar(avataaars as any, opts).toDataUri();
+    try {
+        return new Avatar(avataaarsStyle, opts).toDataUri();
+    } catch {
+        // Stored options that no longer validate against the style: fall back to the seed-only avatar.
+        return new Avatar(avataaarsStyle, { seed: String(opts.seed), borderRadius: 50 }).toDataUri();
+    }
 }
 
 /* ── Parsing ───────────────────────────────────────────────────────── */

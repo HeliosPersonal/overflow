@@ -1,8 +1,5 @@
 ﻿'use client';
 
-import { Card, CardBody, CardHeader } from '@heroui/card';
-import { Button } from '@heroui/button';
-import { Input } from '@heroui/input';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Layers } from '@/components/animated-icons';
@@ -11,6 +8,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { createClientLogger } from '@/lib/client-logger';
+import {Card} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import {TextInput} from '@/components/ui/Field';
 
 const log = createClientLogger('ResetPasswordPage');
 
@@ -103,7 +103,7 @@ export default function ResetPasswordPage() {
                     </div>
 
                     <Card className="w-full">
-                        <CardBody className="px-6 py-8 text-center">
+                        <Card.Content className="px-6 py-8 text-center">
                             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-danger-100">
                                 <svg
                                     className="h-6 w-6 text-danger"
@@ -122,11 +122,11 @@ export default function ResetPasswordPage() {
                                 This password reset link is invalid or has expired.
                             </p>
                             <Link href="/forgot-password">
-                                <Button color="primary" className="w-full">
+                                <Button className="w-full">
                                     Request new reset link
                                 </Button>
                             </Link>
-                        </CardBody>
+                        </Card.Content>
                     </Card>
                 </div>
             </div>
@@ -145,7 +145,7 @@ export default function ResetPasswordPage() {
                     </div>
 
                     <Card className="w-full">
-                        <CardBody className="px-6 py-8 text-center">
+                        <Card.Content className="px-6 py-8 text-center">
                             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-100">
                                 <svg
                                     className="h-6 w-6 text-success"
@@ -163,7 +163,7 @@ export default function ResetPasswordPage() {
                             <p className="mb-4 text-sm text-default-500">
                                 Your password has been reset successfully. Redirecting to login...
                             </p>
-                        </CardBody>
+                        </Card.Content>
                     </Card>
                 </div>
             </div>
@@ -181,13 +181,13 @@ export default function ResetPasswordPage() {
                 </div>
 
                 <Card className="w-full">
-                    <CardHeader className="flex flex-col gap-1 px-6 pt-6">
+                    <Card.Header className="flex flex-col gap-1 px-6 pt-6">
                         <h2>Set new password</h2>
                         <p className="text-sm text-default-500">
                             Enter your new password below
                         </p>
-                    </CardHeader>
-                    <CardBody className="px-6 pb-6">
+                    </Card.Header>
+                    <Card.Content className="px-6 pb-6">
                         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
                             {error && (
                                 <div className="rounded-lg bg-danger-50 p-3 text-sm text-danger">
@@ -195,24 +195,22 @@ export default function ResetPasswordPage() {
                                 </div>
                             )}
 
-                            <Input
+                            <TextInput
                                 {...register('password')}
                                 type="password"
                                 label="New Password"
                                 placeholder="Enter new password"
-                                variant="bordered"
                                 isInvalid={!!errors.password}
                                 errorMessage={errors.password?.message}
                                 isDisabled={isLoading}
                                 autoComplete="new-password"
                             />
 
-                            <Input
+                            <TextInput
                                 {...register('confirmPassword')}
                                 type="password"
                                 label="Confirm Password"
                                 placeholder="Confirm new password"
-                                variant="bordered"
                                 isInvalid={!!errors.confirmPassword}
                                 errorMessage={errors.confirmPassword?.message}
                                 isDisabled={isLoading}
@@ -221,7 +219,6 @@ export default function ResetPasswordPage() {
 
                             <Button
                                 type="submit"
-                                color="primary"
                                 className="w-full"
                                 isLoading={isLoading}
                             >
@@ -238,7 +235,7 @@ export default function ResetPasswordPage() {
                                 </Link>
                             </div>
                         </form>
-                    </CardBody>
+                    </Card.Content>
                 </Card>
             </div>
         </div>

@@ -5,6 +5,7 @@ import BuildVersion from "@/components/BuildVersion";
 import CookieBanner from "@/components/cookie/CookieBanner";
 import CookieSettingsButton from "@/components/cookie/CookieSettingsButton";
 import { auth } from "@/auth";
+import { themeCss } from "@/lib/theme/css";
 
 export const metadata: Metadata = {
   title: "Overflow",
@@ -24,6 +25,9 @@ export default async function RootLayout({
 
   return (
     <html suppressHydrationWarning lang="en" className="h-full">
+      <head>
+        <style id="overflow-theme" dangerouslySetInnerHTML={{ __html: themeCss }} />
+      </head>
       <body className="flex flex-col h-full bg-background">
         <Providers>
           {children}

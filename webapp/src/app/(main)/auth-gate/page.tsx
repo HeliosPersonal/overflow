@@ -1,15 +1,16 @@
 'use client'
 
 import {useState} from "react";
-import {Button} from "@heroui/button";
-import {Input} from "@heroui/input";
-import {Divider} from "@heroui/react";
 import {useSearchParams, useRouter} from "next/navigation";
 import {User} from "lucide-react";
 import {createGuestAndSignIn} from "@/lib/auth/create-guest";
 import AvatarPicker from "@/components/AvatarPicker";
 import GoogleSignInButton from "@/components/auth/GoogleSignInButton";
 import {AVATAR_EYES, AVATAR_MOUTH} from "@/lib/avatar";
+import AvatarImage from "@/components/AvatarImage";
+import {Separator} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import {TextInput} from '@/components/ui/Field';
 
 export default function AuthGatePage() {
     const searchParams = useSearchParams();
@@ -62,20 +63,20 @@ export default function AuthGatePage() {
                         voting, and managing your profile.
                     </p>
                     <GoogleSignInButton callbackUrl={callbackUrl} />
-                    <Button color='primary' variant="flat" className="w-full"
+                    <Button variant="secondary" className="bg-accent-soft text-accent-soft-foreground w-full"
                         onPress={() => router.push(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`)}>
                         Sign In with Email
                     </Button>
-                    <Button variant="flat" className="w-full bg-content3"
+                    <Button variant="secondary" className="w-full bg-content3"
                         onPress={() => router.push(`/signup?callbackUrl=${encodeURIComponent(callbackUrl)}`)}>
                         Create Account
                     </Button>
                 </div>
 
                 <div className="flex items-center gap-3">
-                    <Divider className="flex-1"/>
+                    <Separator className="flex-1"/>
                     <span className="text-sm text-foreground-400">or</span>
-                    <Divider className="flex-1"/>
+                    <Separator className="flex-1"/>
                 </div>
 
                 {/* Guest card */}
@@ -91,24 +92,23 @@ export default function AuthGatePage() {
                         </p>
                     </div>
 
-                    <Divider />
+                    <Separator />
 
                     {/* Display name */}
                     <div className="px-5 py-4">
                         <label className="text-xs font-semibold uppercase tracking-wide text-foreground-400 mb-2 block">
                             Display name
                         </label>
-                        <Input
+                        <TextInput
                             placeholder="Bob"
                             value={name}
                             onValueChange={setName}
                             autoFocus
-                            size="lg"
                             onKeyDown={(e) => e.key === 'Enter' && handleContinueAsGuest()}
                         />
                     </div>
 
-                    <Divider />
+                    <Separator />
 
                     {/* Avatar */}
                     <div className="px-5 py-4">
@@ -119,7 +119,7 @@ export default function AuthGatePage() {
                             {({avatarSrc, onOpen}) => (
                                 <div className="flex flex-col items-center gap-2">
                                     <button type="button" onClick={onOpen} className="group relative">
-                                        <img
+                                        <AvatarImage
                                             src={avatarSrc}
                                             alt="Avatar"
                                             className="h-20 w-20 rounded-full border-2 border-foreground-200 group-hover:border-primary transition-all"
@@ -137,13 +137,12 @@ export default function AuthGatePage() {
                         </AvatarPicker>
                     </div>
 
-                    <Divider />
+                    <Separator />
 
                     {/* Actions */}
                     <div className="px-5 py-4 flex flex-col gap-3">
                         {error && <p className="text-sm text-danger">{error}</p>}
                         <Button
-                            color="primary"
                             size="lg"
                             className="w-full font-semibold"
                             isDisabled={!name.trim()}

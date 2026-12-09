@@ -1,12 +1,12 @@
 'use client';
 
-import {Button} from "@heroui/button";
 import Link from "next/link";
-import {Tab, Tabs} from "@heroui/tabs";
 import {useTagStore} from "@/lib/hooks/useTagStore";
 import {useRouter, useSearchParams} from "next/navigation";
 import {Key} from "react";
 import SearchInput from "@/components/nav/SearchInput";
+import {Tabs} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
 
 type Props = {
     tag?: string;
@@ -41,10 +41,10 @@ export default function QuestionsHeader({tag, total}: Props) {
                     <p className='font-light text-sm text-foreground-500'>{selectedTag?.description}</p>
                 </div>
                 <Link href='/questions/ask' className='shrink-0 self-start'>
-                    <Button color='primary' size='sm' className='sm:hidden'>
+                    <Button size='sm' className='sm:hidden'>
                         Ask
                     </Button>
-                    <Button color='primary' className='hidden sm:flex'>
+                    <Button className='hidden sm:flex'>
                         Ask Question
                     </Button>
                 </Link>
@@ -55,14 +55,17 @@ export default function QuestionsHeader({tag, total}: Props) {
             <div className='flex flex-col sm:flex-row sm:justify-between gap-2 px-4 sm:px-6 items-start sm:items-center'>
                 <div className='text-sm sm:text-base'>{total} {total === 1 ? 'Question' : 'Questions'}</div>
                 <div className='flex items-center gap-4'>
-                    <Tabs
-                        size='sm'
-                        selectedKey={selected}
-                        onSelectionChange={handleTabChange}
-                    >
-                        {tabs.map(item => (
-                            <Tab key={item.key} title={item.label}/>
-                        ))}
+                    <Tabs selectedKey={selected} onSelectionChange={handleTabChange}>
+                        <Tabs.ListContainer>
+                            <Tabs.List aria-label='Sort questions'>
+                                {tabs.map(item => (
+                                    <Tabs.Tab key={item.key} id={item.key}>
+                                        {item.label}
+                                        <Tabs.Indicator/>
+                                    </Tabs.Tab>
+                                ))}
+                            </Tabs.List>
+                        </Tabs.ListContainer>
                     </Tabs>
                 </div>
             </div>

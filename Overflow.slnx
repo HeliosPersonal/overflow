@@ -13,6 +13,9 @@
     <Project Path="Overflow.StatsService/Overflow.StatsService.csproj" />
     <Project Path="Overflow.VoteService/Overflow.VoteService.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Overflow.UnitTests/Overflow.UnitTests.csproj" />
+  </Folder>
   <Project Path="Overflow.AppHost/Overflow.AppHost.csproj" />
   <Project Path="Overflow.ServiceDefaults/Overflow.ServiceDefaults.csproj" />
 </Solution>

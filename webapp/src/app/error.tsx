@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
-import {Button} from "@heroui/button";
 import {createClientLogger} from "@/lib/client-logger";
+import {Button} from '@/components/ui/Button';
 
 const log = createClientLogger('ErrorBoundary');
 
@@ -23,6 +23,7 @@ export default function Error({
                 <h2 className='text-5xl font-bold'>Something went wrong!</h2>
                 <h3 className='text-3xl text-danger-600'>{error.message}</h3>
                 <Button
+                    variant="secondary"
                     onPress={
                         () => reset()
                     }

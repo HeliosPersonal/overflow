@@ -1,201 +1,116 @@
 # Overflow
 
-A Stack Overflow–inspired Q&A platform built as a microservices showcase.
-
----
-
-## What Is This?
-
-Overflow is a full-stack Q&A platform. Users can post questions, write answers, vote, search, and earn reputation. The project is intentionally over-engineered — it exists to demonstrate real-world patterns across microservices, Kubernetes, CI/CD, secrets management, and observability.
-
----
+A Stack Overflow–style Q&A platform built as .NET microservices with a Next.js frontend. It is intentionally over-engineered to exercise microservices, event-driven messaging, Kubernetes, CI/CD, secrets management, and observability.
 
 ## Architecture
 
 ```
-Browser
-  │
-  ▼
-Cloudflare (CDN · WAF · DDoS · DDNS)
-  │
-  ▼
-NGINX Ingress (K3s on-prem · TLS termination · path routing)
-  │
-  ├─ /                  →  webapp          (Next.js 16, App Router)
-  ├─ /api/questions/*   →  question-svc    (.NET 10, PostgreSQL, Wolverine/RabbitMQ)
-  ├─ /api/search/*      →  search-svc      (.NET 10, Typesense)
-  ├─ /api/profiles/*    →  profile-svc     (.NET 10, PostgreSQL)
-  ├─ /api/stats/*       →  stats-svc       (.NET 10, PostgreSQL/Marten)
-  ├─ /api/votes/*       →  vote-svc        (.NET 10, PostgreSQL)
-  └─ /api/estimation/*  →  estimation-svc  (.NET 10, PostgreSQL, WebSocket)
-                              │
-                    ┌─────────┴──────────┐
-                    │                    │
-               RabbitMQ             Keycloak
-           (Wolverine events)    (Auth · OAuth · SSO)
+Browser → Cloudflare → NGINX Ingress (K3s)
+  /                     → webapp (Next.js 16)
+  /api/questions, /api/tags → question-svc   (PostgreSQL)
+  /api/search           → search-svc         (Typesense)
+  /api/profiles         → profile-svc        (PostgreSQL)
+  /api/stats            → stats-svc          (Marten on PostgreSQL)
+  /api/votes            → vote-svc           (PostgreSQL)
+  /api/estimation       → estimation-svc     (PostgreSQL, Redis, WebSocket)
+  /api/notifications    → notification-svc   (RabbitMQ, Mailgun)
 ```
 
-All services emit OpenTelemetry traces and metrics to Grafana Alloy → Grafana Cloud.
-
----
+- Services exchange domain events over RabbitMQ via Wolverine.
+- Keycloak issues and validates JWTs for auth.
+- `data-seeder-svc` consumes `QuestionCreated` and generates AI answers.
+- Local development runs the same services under .NET Aspire.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| **Frontend** | Next.js 16, React 19, TypeScript, Tailwind CSS, HeroUI, NextAuth.js |
-| **Backend** | .NET 10, ASP.NET Core, Wolverine (messaging), Entity Framework Core |
-| **Databases** | PostgreSQL (per-service) |
-| **Messaging** | RabbitMQ |
-| **Search** | Typesense |
-| **Auth** | Keycloak (realm-per-env, Google OAuth via Identity Brokering) |
-| **Secrets** | Infisical (SDK injection at runtime, build-time for webapp) |
-| **Infra** | Kubernetes (K3s), Terraform, Kustomize |
-| **CI/CD** | GitHub Actions (build → push → deploy) |
-| **Observability** | OpenTelemetry → Grafana Alloy → Grafana Cloud |
-| **DNS/CDN** | Cloudflare (Proxied, Full Strict TLS, DDNS) |
-| **Dev Orchestration** | .NET Aspire (local only) |
-
----
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, HeroUI, NextAuth v5 |
+| Backend | .NET 11, ASP.NET Core, EF Core, Wolverine, Marten, CommandFlow (CQRS) |
+| Data | PostgreSQL (one database per service), Redis, Typesense |
+| Messaging | RabbitMQ (Wolverine) |
+| Auth | Keycloak (Google sign-in via identity brokering) |
+| Secrets | Infisical |
+| Infrastructure | K3s, Kustomize, Terraform, GitHub Actions, Cloudflare |
+| Observability | OpenTelemetry → Grafana Alloy → Grafana Cloud |
+| Local dev | .NET Aspire |
 
 ## Quick Start
 
-**Prerequisites:** [.NET 10 SDK](https://dotnet.microsoft.com/download) · [Node.js 22+](https://nodejs.org/) · [Docker Desktop](https://www.docker.com/products/docker-desktop)
+Prerequisites: .NET 11 SDK, Node.js 22+, Docker Desktop.
 
 ```bash
-# 1. Clone
-git clone https://github.com/heliospersonal/overflow.git && cd overflow
-
-# 2. Start all backend services + dependencies
+# Backend: all services plus Postgres, RabbitMQ, Redis, Typesense, Keycloak, YARP gateway
 cd Overflow.AppHost && dotnet run
 
-# 3. Start frontend (new terminal)
+# Frontend (separate terminal)
 cd webapp && npm install && npm run dev
 ```
 
 | | URL |
 |---|---|
 | App | http://localhost:3000 |
-| Aspire Dashboard | http://localhost:18888 |
+| Aspire dashboard | http://localhost:18888 |
+| Gateway (YARP) | http://localhost:8001 |
+| Keycloak admin | http://localhost:6001/admin |
 
-> For Kubernetes deployment, see [docs/QUICKSTART.md](docs/QUICKSTART.md).
-
----
+`webapp/.env.development` is committed and works without changes. See [docs/QUICKSTART.md](docs/QUICKSTART.md) for details and Kubernetes deployment.
 
 ## Services
 
-Each service has its own README with endpoints, configuration, and project structure.
-
-| Service | Description | README |
+| Service | Description | Docs |
 |---|---|---|
-| [QuestionService](Overflow.QuestionService/) | Questions, answers, tags — publishes domain events | [README](Overflow.QuestionService/README.md) |
-| [SearchService](Overflow.SearchService/) | Full-text search via Typesense — subscribes to question events | [README](Overflow.SearchService/README.md) |
-| [ProfileService](Overflow.ProfileService/) | User profiles and reputation — auto-creates on first request | [README](Overflow.ProfileService/README.md) |
-| [StatsService](Overflow.StatsService/) | Trending tags, top users — Marten event-sourced projections | [README](Overflow.StatsService/README.md) |
-| [VoteService](Overflow.VoteService/) | Upvote / downvote — publishes vote and reputation events | [README](Overflow.VoteService/README.md) |
-| [EstimationService](Overflow.EstimationService/) | Planning Poker rooms — real-time WebSocket, guest access | [README](Overflow.EstimationService/README.md) |
-| [NotificationService](Overflow.NotificationService/) | Email notifications via Wolverine/RabbitMQ + FluentEmail/Mailgun | — |
-| [DataSeederService](Overflow.DataSeederService/) | AI-powered answer generation — reacts to QuestionCreated events | [README](Overflow.DataSeederService/README.md) |
+| [QuestionService](Overflow.QuestionService/) | Questions, answers, tags; publishes domain events via a durable outbox | [README](Overflow.QuestionService/README.md) |
+| [SearchService](Overflow.SearchService/) | Full-text search via Typesense | [README](Overflow.SearchService/README.md) |
+| [ProfileService](Overflow.ProfileService/) | User profiles and reputation | [README](Overflow.ProfileService/README.md) |
+| [StatsService](Overflow.StatsService/) | Trending tags, top users (Marten projections) | [README](Overflow.StatsService/README.md) |
+| [VoteService](Overflow.VoteService/) | Upvotes and downvotes | [README](Overflow.VoteService/README.md) |
+| [EstimationService](Overflow.EstimationService/) | Planning Poker rooms over WebSocket | [README](Overflow.EstimationService/README.md) |
+| NotificationService | Email notifications (Mailgun) via RabbitMQ | — |
+| [DataSeederService](Overflow.DataSeederService/) | AI answer generation for new questions | [README](Overflow.DataSeederService/README.md) |
 
-### Shared Libraries
-
-| Project | Description | README |
-|---|---|---|
-| [Overflow.Common](Overflow.Common/) | Infisical secrets, Keycloak auth, Wolverine+RabbitMQ setup, DB migrations | [README](Overflow.Common/README.md) |
-| [Overflow.Contracts](Overflow.Contracts/) | RabbitMQ message contracts + ReputationHelper | [README](Overflow.Contracts/README.md) |
-| [Overflow.ServiceDefaults](Overflow.ServiceDefaults/) | OpenTelemetry, health endpoints, service discovery | [README](Overflow.ServiceDefaults/README.md) |
-| [Overflow.AppHost](Overflow.AppHost/) | .NET Aspire orchestrator (local dev only) | [README](Overflow.AppHost/README.md) |
-
----
+Shared libraries: [Overflow.Common](Overflow.Common/README.md) (secrets, auth, Wolverine/RabbitMQ, migrations), [Overflow.Contracts](Overflow.Contracts/README.md) (message records), [Overflow.ServiceDefaults](Overflow.ServiceDefaults/README.md) (OpenTelemetry, health, discovery), [Overflow.AppHost](Overflow.AppHost/README.md) (Aspire, local only).
 
 ## Event Flow
 
 ```
-question-svc ──► QuestionCreated/Updated/Deleted ──► search-svc (Typesense index)
-             ──► AnswerCountUpdated               ──► search-svc
-             ──► AnswerAccepted                   ──► search-svc
-             ──► UserReputationChanged            ──► profile-svc, stats-svc
+question-svc      → QuestionCreated / Updated / Deleted, AnswerCountUpdated, AnswerAccepted, UserReputationChanged
+vote-svc          → VoteCasted, UserReputationChanged
 
-vote-svc     ──► VoteCasted                       ──► question-svc (vote count)
-             ──► UserReputationChanged            ──► profile-svc, stats-svc
+search-svc        ← QuestionCreated / Updated / Deleted, AnswerCountUpdated, AnswerAccepted
+stats-svc         ← QuestionCreated, UserReputationChanged, UserDeleted
+profile-svc       ← UserReputationChanged, UserDeleted
+question-svc      ← VoteCasted, UserDeleted
+vote-svc          ← UserDeleted
+data-seeder-svc   ← QuestionCreated
+notification-svc  ← SendNotification
 ```
-
----
 
 ## Environments
 
-| Environment | Branch | Namespace | URL |
+| | Local | Staging | Production |
 |---|---|---|---|
-| Local | — | (Aspire) | http://localhost:3000 |
-| Staging | `development` | `apps-staging` | https://staging.devoverflow.org |
-| Production | `main` | `apps-production` | https://devoverflow.org |
+| URL | http://localhost:3000 | https://staging.devoverflow.org | https://devoverflow.org |
+| Branch | — | `development` | `main` |
+| Kubernetes namespace | (Aspire) | `apps-staging` | `apps-production` |
+| Infisical environment | — | `staging` | `production` |
 
----
+## Git Branching
+
+`feature/*` → squash-merge into `development` (staging) → squash-merge into `main` (production).
+
+After every production release, back-sync `main` into `development` with a merge commit (open a PR `main` → `development` and choose "Create a merge commit", or `git checkout development && git pull origin main && git push origin development`). Squash merges create new SHAs on `main`; without the back-sync, the next release PR would show already-released commits.
 
 ## Documentation
 
-### Platform & Infrastructure
-
-| Document | Description |
+| Document | Contents |
 |---|---|
-| [Quick Start](docs/QUICKSTART.md) | Local dev setup + full Kubernetes deployment guide |
-| [Infrastructure](docs/INFRASTRUCTURE.md) | Architecture deep-dive, request flow, ingress routing, SSL, troubleshooting |
-| [Network Architecture](docs/NETWORK_ARCHITECTURE.md) | Detailed network diagrams and connection flows |
-| [Keycloak Setup](docs/KEYCLOAK_SETUP.md) | Realm/client config, audience mappers, Google SSO, local dev |
-| [Google Auth Setup](docs/GOOGLE_AUTH_SETUP.md) | Google OAuth via Keycloak Identity Brokering |
-| [Infisical Setup](docs/INFISICAL_SETUP.md) | All 33 secrets, how they flow from Infisical to services |
-| [Kubernetes](k8s/README.md) | Kustomize structure, manifests, operations |
-| [Terraform](terraform/README.md) | Project-specific Terraform (DBs, vhosts, ConfigMaps) |
-
-
----
-
-## Key Design Decisions
-
-- **One database per service** — each microservice owns its schema; no cross-service DB calls.
-- **Event-driven** — services communicate via RabbitMQ. Wolverine handles outbox, retries, and routing.
-- **Infisical at runtime** — no secrets baked into images. Every pod fetches secrets from Infisical on startup.
-- **.NET Aspire for local dev** — one `dotnet run` starts the entire backend with all dependencies.
-- **On-premises Kubernetes** — K3s runs on a home server. Cloudflare proxies requests and hides the origin IP.
-
-## Git Branching Strategy
-
-**Environments:** `development` → staging · `main` → production
-
-### The Cycle
-
-```
-feature branch  ──squash──►  development  ──squash──►  main
-                                  ▲                      │
-                                  └──── merge commit ────┘
-                                         (back-sync)
-```
-
-### Step by Step
-
-**1. Feature work**
-```bash
-git checkout development
-git checkout -b feature/my-feature
-# ... commit ...
-# PR feature → development: squash merge ✅
-```
-
-**2. Release to production**
-- Open PR `development` → `main` on GitHub
-- Merge using **"Squash and merge"** → clean single commit on `main`
-
-**3. Back-sync (mandatory — do this immediately after every production merge)**
-```bash
-git checkout development
-git pull origin main        # creates a merge commit — reconnects histories
-git push origin development
-```
-Or open a PR `main` → `development` on GitHub and merge with **"Create a merge commit"**.
-
-### Why the back-sync can't be skipped
-
-Squash merge creates a brand-new SHA on `main` that git doesn't recognize as "already in development". The back-sync merge commit makes that SHA an ancestor of `development`, so the next `development` → `main` PR correctly shows only new commits.
-
-> **GitHub repo setting:** Settings → General → Pull Requests  
-> Keep all three options enabled so you can choose per PR.
+| [QUICKSTART](docs/QUICKSTART.md) | Local development and Kubernetes deployment steps |
+| [INFRASTRUCTURE](docs/INFRASTRUCTURE.md) | Components, CI/CD pipeline, Kubernetes and Terraform layout, runbooks |
+| [NETWORK_ARCHITECTURE](docs/NETWORK_ARCHITECTURE.md) | Traffic path, ingress routing, service-to-service and database connections |
+| [KEYCLOAK_SETUP](docs/KEYCLOAK_SETUP.md) | Realms, clients, token settings, admin role, local auth |
+| [GOOGLE_AUTH_SETUP](docs/GOOGLE_AUTH_SETUP.md) | Google sign-in through Keycloak |
+| [INFISICAL_SETUP](docs/INFISICAL_SETUP.md) | Secret inventory and how secrets reach each component |
+| [PASSWORD_RESET_AND_EMAILS](docs/PASSWORD_RESET_AND_EMAILS.md) | Password reset flow and the notification service |
+| [k8s/README.md](k8s/README.md) | Kustomize base and overlays |
+| [terraform/README.md](terraform/README.md) | Project-specific Terraform |

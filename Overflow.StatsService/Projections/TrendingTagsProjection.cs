@@ -6,11 +6,10 @@ using Overflow.StatsService.Models;
 
 namespace Overflow.StatsService.Projections;
 
-public class TrendingTagsProjection : EventProjection
+public partial class TrendingTagsProjection : EventProjection
 {
-    public TrendingTagsProjection() => ProjectAsync<IEvent<QuestionCreated>>(Apply);
-
-    private static async Task Apply(IEvent<QuestionCreated> ev, IDocumentOperations ops, 
+    // Marten discovers Project(TEvent, IDocumentOperations, CancellationToken) by convention.
+    public async Task Project(IEvent<QuestionCreated> ev, IDocumentOperations ops, 
         CancellationToken ct)
     {
         var day = DateOnly.FromDateTime(DateTime.SpecifyKind(ev.Data.Created, DateTimeKind.Utc));

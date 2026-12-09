@@ -32,7 +32,7 @@ internal static class ServiceCollectionExtensions
     {
         services.AddTransient<AdminBearerTokenHandler>();
 
-        services.AddRefitClient<IKeycloakTokenClient>()
+        services.AddRefitGeneratedClient<IKeycloakTokenClient>()
             .ConfigureHttpClient((sp, c) =>
             {
                 var kc = sp.GetRequiredService<IOptions<KeycloakOptions>>().Value;
@@ -41,7 +41,7 @@ internal static class ServiceCollectionExtensions
             })
             .AddDataSeederResilienceHandler();
 
-        services.AddRefitClient<IKeycloakAdminClient>()
+        services.AddRefitGeneratedClient<IKeycloakAdminClient>()
             .ConfigureHttpClient((sp, c) =>
             {
                 var kc = sp.GetRequiredService<IOptions<KeycloakOptions>>().Value;
@@ -56,7 +56,7 @@ internal static class ServiceCollectionExtensions
 
     public static IServiceCollection AddBackendApiClients(this IServiceCollection services)
     {
-        services.AddRefitClient<IQuestionApiClient>()
+        services.AddRefitGeneratedClient<IQuestionApiClient>()
             .ConfigureHttpClient((sp, c) =>
             {
                 var opts = sp.GetRequiredService<IOptions<AiAnswerOptions>>().Value;
@@ -65,7 +65,7 @@ internal static class ServiceCollectionExtensions
             })
             .AddDataSeederResilienceHandler();
 
-        services.AddRefitClient<IProfileApiClient>()
+        services.AddRefitGeneratedClient<IProfileApiClient>()
             .ConfigureHttpClient((sp, c) =>
             {
                 var opts = sp.GetRequiredService<IOptions<AiAnswerOptions>>().Value;

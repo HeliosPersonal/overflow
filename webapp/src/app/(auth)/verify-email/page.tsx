@@ -1,27 +1,24 @@
 'use client';
 
-import { Card, CardBody } from '@heroui/card';
-import { Button } from '@heroui/button';
-import { Spinner } from '@heroui/spinner';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Layers } from '@/components/animated-icons';
 import { useSearchParams } from 'next/navigation';
+import {Card, Spinner} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
 
 export default function VerifyEmailPage() {
     const searchParams = useSearchParams();
-    const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
-    const [error, setError] = useState<string | null>(null);
+    const [result, setResult] = useState<{ status: 'success' | 'error'; error?: string } | null>(null);
 
     const token = searchParams.get('token');
     const email = searchParams.get('email');
+    const invalidLink = !token || !email;
+    const status = invalidLink ? 'error' : (result?.status ?? 'loading');
+    const error = invalidLink ? 'Invalid verification link.' : (result?.error ?? null);
 
     useEffect(() => {
-        if (!token || !email) {
-            setStatus('error');
-            setError('Invalid verification link.');
-            return;
-        }
+        if (invalidLink) return;
 
         fetch('/api/auth/verify-email', {
             method: 'POST',
@@ -30,18 +27,19 @@ export default function VerifyEmailPage() {
         })
             .then(async (res) => {
                 if (res.ok) {
-                    setStatus('success');
+                    setResult({ status: 'success' });
                 } else {
                     const body = await res.json().catch(() => null);
-                    setError(body?.error || 'Verification failed. The link may have expired.');
-                    setStatus('error');
+                    setResult({
+                        status: 'error',
+                        error: body?.error || 'Verification failed. The link may have expired.',
+                    });
                 }
             })
             .catch(() => {
-                setError('An unexpected error occurred.');
-                setStatus('error');
+                setResult({ status: 'error', error: 'An unexpected error occurred.' });
             });
-    }, [token, email]);
+    }, [invalidLink, token, email]);
 
     return (
         <div className="flex min-h-full items-center justify-center px-4 py-8">
@@ -54,7 +52,7 @@ export default function VerifyEmailPage() {
                 </div>
 
                 <Card className="w-full">
-                    <CardBody className="px-6 py-8 text-center">
+                    <Card.Content className="px-6 py-8 text-center">
                         {status === 'loading' && (
                             <>
                                 <Spinner className="mx-auto mb-4" size="lg" />
@@ -85,7 +83,7 @@ export default function VerifyEmailPage() {
                                     Your email has been verified. You can now sign in with your new credentials.
                                 </p>
                                 <Link href="/login">
-                                    <Button color="primary" className="w-full">
+                                    <Button className="w-full">
                                         Sign in
                                     </Button>
                                 </Link>
@@ -112,13 +110,13 @@ export default function VerifyEmailPage() {
                                     {error}
                                 </p>
                                 <Link href="/login">
-                                    <Button color="primary" variant="flat" className="w-full">
+                                    <Button variant="secondary" className="bg-accent-soft text-accent-soft-foreground w-full">
                                         Go to login
                                     </Button>
                                 </Link>
                             </>
                         )}
-                    </CardBody>
+                    </Card.Content>
                 </Card>
             </div>
         </div>

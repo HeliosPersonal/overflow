@@ -2,9 +2,6 @@
 
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Button } from '@heroui/button';
-import { Input } from '@heroui/input';
-import { Card, CardBody, CardHeader } from '@heroui/card';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema, type LoginFormData } from '@/lib/validators/auth';
@@ -13,6 +10,9 @@ import Link from 'next/link';
 import { Layers } from '@/components/animated-icons';
 import GoogleSignInButton from '@/components/auth/GoogleSignInButton';
 import { createClientLogger } from '@/lib/client-logger';
+import {Card} from '@heroui/react';
+import {Button} from '@/components/ui/Button';
+import {TextInput} from '@/components/ui/Field';
 
 const log = createClientLogger('LoginPage');
 
@@ -91,13 +91,13 @@ export default function LoginPage() {
                 </div>
 
                 <Card className="w-full">
-                    <CardHeader className="flex flex-col gap-1 px-6 pt-6">
+                    <Card.Header className="flex flex-col gap-1 px-6 pt-6">
                         <h2>Welcome back</h2>
                         <p className="text-sm text-default-500">
                             Sign in to your account to continue
                         </p>
-                    </CardHeader>
-                    <CardBody className="px-6 pb-6">
+                    </Card.Header>
+                    <Card.Content className="px-6 pb-6">
                     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
 
                         {error && (
@@ -106,24 +106,22 @@ export default function LoginPage() {
                             </div>
                         )}
 
-                        <Input
+                        <TextInput
                             {...register('email')}
                             type="email"
                             label="Email"
                             placeholder="Enter your email"
-                            variant="bordered"
                             isInvalid={!!errors.email}
                             errorMessage={errors.email?.message}
                             autoComplete="email"
                             isDisabled={isLoading}
                         />
 
-                        <Input
+                        <TextInput
                             {...register('password')}
                             type="password"
                             label="Password"
                             placeholder="Enter your password"
-                            variant="bordered"
                             isInvalid={!!errors.password}
                             errorMessage={errors.password?.message}
                             autoComplete="current-password"
@@ -141,7 +139,6 @@ export default function LoginPage() {
 
                         <Button
                             type="submit"
-                            color="primary"
                             isLoading={isLoading}
                             className="w-full"
                         >
@@ -171,7 +168,7 @@ export default function LoginPage() {
                             </Link>
                         </div>
                     </form>
-                </CardBody>
+                </Card.Content>
             </Card>
             </div>
         </div>

@@ -1,13 +1,14 @@
 'use client';
 
 import {useEffect, useState} from "react";
-import {Chip, Tooltip} from "@heroui/react";
 import DiceBearAvatar from "@/components/DiceBearAvatar";
 import {celebrationColors} from "@/lib/theme/colors";
 import confetti from 'canvas-confetti';
 import type {PlanningPokerParticipant, PlanningPokerRoom} from "@/lib/types";
 import {CONFETTI_DURATION_MS, VOTER_AVATAR_PREVIEW_LIMIT} from "./room-constants";
 import {getConsensusInfo, getRoundLabel} from "./room-helpers";
+import {Chip} from '@heroui/react';
+import Hint from '@/components/ui/Hint';
 
 export default function CompactEstimationStrip({room, hasTasks, isVoting, isRevealed, isArchived, activeParticipants, votedCount, allVoted}: {
     room: PlanningPokerRoom; hasTasks: boolean; isVoting: boolean; isRevealed: boolean; isArchived: boolean;
@@ -26,12 +27,16 @@ export default function CompactEstimationStrip({room, hasTasks, isVoting, isReve
     const uniqueValues = sorted.length;
     const isFullConsensus = uniqueValues === 1 && totalVotes > 1;
 
-    const [resultsVisible, setResultsVisible] = useState(false);
+    const [animated, setAnimated] = useState(false);
     useEffect(() => {
-        if (!hasResults) { setResultsVisible(false); return; }
-        const t1 = requestAnimationFrame(() => setResultsVisible(true));
-        return () => cancelAnimationFrame(t1);
+        if (!hasResults) return;
+        const t1 = requestAnimationFrame(() => setAnimated(true));
+        return () => {
+            cancelAnimationFrame(t1);
+            setAnimated(false);
+        };
     }, [hasResults]);
+    const resultsVisible = !!hasResults && animated;
 
     useEffect(() => {
         if (!isFullConsensus) return;
@@ -64,7 +69,7 @@ export default function CompactEstimationStrip({room, hasTasks, isVoting, isReve
                 <div className="min-w-0 flex items-center gap-2 sm:gap-2.5 flex-1">
                     <span className="text-sm sm:text-base font-bold text-foreground-600 truncate">{roundLabel}</span>
                     {hasTasks && (
-                        <Chip size="sm" variant="bordered" color={isRevealed ? 'primary' : isArchived ? 'warning' : 'success'}
+                        <Chip size="sm" variant="tertiary" color={isRevealed ? 'accent' : isArchived ? 'warning' : 'success'}
                               className="font-semibold tabular-nums text-xs h-6 shrink-0">
                             {room.roundHistory.length}/{room.tasks!.length}
                         </Chip>
@@ -159,12 +164,12 @@ function VoterAvatars({voters}: { voters: PlanningPokerParticipant[] }) {
     return (
         <div className="flex -space-x-1">
             {visible.map(p => (
-                <Tooltip key={p.participantId} content={p.displayName}>
+                <Hint key={p.participantId} content={p.displayName}>
                     <span className="inline-flex">
                         <DiceBearAvatar userId={p.participantId} avatarJson={p.avatarUrl}
                             name={p.displayName} className="h-5 w-5" borderClass="border border-content2"/>
                     </span>
-                </Tooltip>
+                </Hint>
             ))}
             {overflow > 0 && <span className="text-[10px] text-foreground-400 pl-1">+{overflow}</span>}
         </div>
