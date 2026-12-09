@@ -63,6 +63,13 @@ export type StreamAction =
     | {type: "discard"; streamId: string}
     | {type: "reset"};
 
+/** A stream that ends cannot still be searching: close any step left running so no spinner sticks. */
+function failRunningSteps(searches: SearchStep[]): SearchStep[] {
+    return searches.some(step => step.status === "running")
+        ? searches.map(step => step.status === "running" ? {...step, status: "failed"} : step)
+        : searches;
+}
+
 export function streamReducer(state: StreamState, action: StreamAction): StreamState {
     if (action.type === "reset") return initialStreamState;
 
@@ -97,14 +104,14 @@ export function streamReducer(state: StreamState, action: StreamAction): StreamS
                     : step),
             };
         case "done":
-            return {...state, status: "idle", outcome: "done", waitingFirstDelta: false};
+            return {...state, status: "idle", outcome: "done", waitingFirstDelta: false, searches: failRunningSteps(state.searches)};
         case "stopped":
-            return {...state, status: "idle", outcome: "stopped", waitingFirstDelta: false};
+            return {...state, status: "idle", outcome: "stopped", waitingFirstDelta: false, searches: failRunningSteps(state.searches)};
         case "interrupted":
-            return {...state, status: "error", outcome: "interrupted", waitingFirstDelta: false, error: action.error};
+            return {...state, status: "error", outcome: "interrupted", waitingFirstDelta: false, searches: failRunningSteps(state.searches), error: action.error};
         case "discard":
             return initialStreamState;
         case "startFailed":
-            return {...state, status: "error", draftActive: false, waitingFirstDelta: false, error: action.error};
+            return {...state, status: "error", draftActive: false, waitingFirstDelta: false, searches: failRunningSteps(state.searches), error: action.error};
     }
 }

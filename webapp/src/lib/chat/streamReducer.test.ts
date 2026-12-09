@@ -127,3 +127,37 @@ describe("useChatStore web search toggle", () => {
         useChatStore.getState().setWebSearch(false);
     });
 });
+
+describe("streamReducer ends running search steps", () => {
+    function withRunningSearch(): StreamState {
+        return streamReducer(begun(), {type: "toolStart", streamId: "s1", id: "c1", query: "dotnet"});
+    }
+
+    it("done marks running steps failed", () => {
+        const s = streamReducer(withRunningSearch(), {type: "done", streamId: "s1"});
+        expect(s.searches[0].status).toBe("failed");
+    });
+
+    it("stopped marks running steps failed", () => {
+        const s = streamReducer(withRunningSearch(), {type: "stopped", streamId: "s1"});
+        expect(s.searches[0].status).toBe("failed");
+    });
+
+    it("interrupted marks running steps failed", () => {
+        const s = streamReducer(withRunningSearch(), {type: "interrupted", streamId: "s1", error: err});
+        expect(s.searches[0].status).toBe("failed");
+    });
+
+    it("startFailed marks running steps failed", () => {
+        const s = streamReducer(withRunningSearch(), {type: "startFailed", streamId: "s1", error: err});
+        expect(s.searches[0].status).toBe("failed");
+    });
+
+    it("leaves already finished steps untouched", () => {
+        let s = withRunningSearch();
+        s = streamReducer(s, {type: "toolEnd", streamId: "s1", id: "c1", sources: [], failed: false});
+        s = streamReducer(s, {type: "toolStart", streamId: "s1", id: "c2", query: "other"});
+        s = streamReducer(s, {type: "done", streamId: "s1"});
+        expect(s.searches.map(step => step.status)).toEqual(["done", "failed"]);
+    });
+});
