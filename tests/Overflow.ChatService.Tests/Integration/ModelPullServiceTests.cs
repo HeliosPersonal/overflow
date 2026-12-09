@@ -11,7 +11,7 @@ namespace Overflow.ChatService.Tests.Integration;
 [Collection(PostgresCollection.Name)]
 public class ModelPullServiceTests(PostgresFixture pg)
 {
-    private (ModelPullService Service, FakeOllamaAdmin Ollama) Create()
+    private (ModelPullService Service, FakeOllamaAdmin Ollama) Create(TimeSpan? heartbeat = null)
     {
         var ollama = new FakeOllamaAdmin();
         // Each scope gets its own context against the fixture's database; the container disposes it with the scope.
@@ -20,7 +20,7 @@ public class ModelPullServiceTests(PostgresFixture pg)
             .BuildServiceProvider();
         var service = new ModelPullService(
             services.GetRequiredService<IServiceScopeFactory>(), ollama, TimeProvider.System,
-            new FakeHostLifetime(), new FakeLogger<ModelPullService>());
+            new FakeHostLifetime(), new FakeLogger<ModelPullService>(), heartbeat);
         return (service, ollama);
     }
 
@@ -78,6 +78,57 @@ public class ModelPullServiceTests(PostgresFixture pg)
 
         Assert.True(first.IsSuccess);
         Assert.Equal("pull_in_progress", second.Error.Code);
+    }
+
+    [DockerFact]
+    public async Task SecondPull_WhileTheFirstTaskIsLive_IsRejected_EvenIfTheRowLooksStale()
+    {
+        await Reset();
+        var (service, ollama) = Create();
+        var release = new TaskCompletionSource();
+        ollama.OnPull = _ => release.Task;
+        await service.StartAsync("slow:1", default);
+        await using (var db = pg.CreateModelsDbContext())
+        {
+            var old = DateTime.UtcNow - ModelPullService.StaleAfter - TimeSpan.FromMinutes(1);
+            await db.Pulls.Where(p => p.Name == "slow:1").ExecuteUpdateAsync(s => s.SetProperty(p => p.UpdatedAt, old));
+        }
+
+        var second = await service.StartAsync("slow:1", default);
+        release.SetResult();
+        await service.RunOf("slow:1")!;
+
+        Assert.Equal("pull_in_progress", second.Error.Code);
+    }
+
+    [DockerFact]
+    public async Task Heartbeat_KeepsUpdatedAtFresh_WhileTheStreamIsBlocked_AndStopsAfterFinish()
+    {
+        await Reset();
+        var (service, ollama) = Create(TimeSpan.FromMilliseconds(50));
+        var release = new TaskCompletionSource();
+        ollama.OnPull = _ => release.Task;
+        var started = await service.StartAsync("slow:1", default);
+        var first = started.Value.UpdatedAt;
+
+        DateTime latest = first;
+        for (var i = 0; i < 100 && latest <= first; i++)
+        {
+            await Task.Delay(50);
+            await using var db = pg.CreateModelsDbContext();
+            latest = await db.Pulls.AsNoTracking().Where(p => p.Name == "slow:1").Select(p => p.UpdatedAt).SingleAsync();
+        }
+
+        release.SetResult();
+        await service.RunOf("slow:1")!;
+        await using var check = pg.CreateModelsDbContext();
+        var done = await check.Pulls.AsNoTracking().SingleAsync(p => p.Name == "slow:1");
+        await Task.Delay(300);
+        var later = await check.Pulls.AsNoTracking().Where(p => p.Name == "slow:1").Select(p => new { p.Status, p.UpdatedAt }).SingleAsync();
+
+        Assert.True(latest > first, "heartbeat did not refresh UpdatedAt");
+        Assert.Equal(ModelPullStatus.Completed, done.Status);
+        Assert.Equal((ModelPullStatus.Completed, done.UpdatedAt), (later.Status, later.UpdatedAt));
     }
 
     [DockerFact]

@@ -16,10 +16,14 @@ public sealed class ModelPullService(
     IOllamaAdmin ollama,
     TimeProvider time,
     IHostApplicationLifetime lifetime,
-    ILogger<ModelPullService> logger)
+    ILogger<ModelPullService> logger,
+    TimeSpan? heartbeatInterval = null)
 {
     /// <summary>A Running row not updated for this long is reported as Interrupted (the pod died mid-pull).</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(2);
+
+    /// <summary>How often a running pull refreshes UpdatedAt, independent of Ollama progress frames.</summary>
+    public static readonly TimeSpan DefaultHeartbeat = TimeSpan.FromSeconds(30);
 
     private static readonly TimeSpan WriteEvery = TimeSpan.FromSeconds(1);
 
@@ -37,6 +41,12 @@ public sealed class ModelPullService(
         if (!ModelRules.IsValidId(name))
         {
             return DomainErrors.ModelInvalid("Invalid model name.");
+        }
+
+        // A pull still running in this pod is in progress, whatever the (possibly stale) row says.
+        if (_runs.TryGetValue(name, out var live) && !live.IsCompleted)
+        {
+            return DomainErrors.PullInProgress;
         }
 
         using var scope = scopes.CreateScope();
@@ -79,6 +89,8 @@ public sealed class ModelPullService(
     private async Task RunAsync(string name)
     {
         var stopping = lifetime.ApplicationStopping;
+        using var heartbeatCts = new CancellationTokenSource();
+        var heartbeat = HeartbeatAsync(name, heartbeatCts.Token);
         try
         {
             var lastWrite = time.GetTimestamp();
@@ -102,6 +114,7 @@ public sealed class ModelPullService(
                 await WriteProgressAsync(name, unwritten);
             }
 
+            await StopHeartbeatAsync();
             await FinishAsync(name, ModelPullStatus.Completed, null);
         }
         catch (OperationCanceledException)
@@ -111,7 +124,46 @@ public sealed class ModelPullService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Pull of {Model} failed", name);
+            await StopHeartbeatAsync();
             await FinishAsync(name, ModelPullStatus.Failed, "The pull failed. Check the Ollama logs.");
+        }
+        finally
+        {
+            await StopHeartbeatAsync();
+        }
+
+        async Task StopHeartbeatAsync()
+        {
+            await heartbeatCts.CancelAsync();
+            await heartbeat;
+        }
+    }
+
+    /// <summary>Keeps a Running row fresh while Ollama is silent; only ever touches UpdatedAt of a Running row.</summary>
+    private async Task HeartbeatAsync(string name, CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(heartbeatInterval ?? DefaultHeartbeat, time);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                try
+                {
+                    using var scope = scopes.CreateScope();
+                    var db = scope.ServiceProvider.GetRequiredService<ModelsDbContext>();
+                    var now = Now;
+                    await db.Pulls.Where(p => p.Name == name && p.Status == ModelPullStatus.Running)
+                        .ExecuteUpdateAsync(s => s.SetProperty(p => p.UpdatedAt, now), ct);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogWarning(ex, "Heartbeat for the pull of {Model} failed", name);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The pull ended.
         }
     }
 
