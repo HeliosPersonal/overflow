@@ -14,6 +14,9 @@ public sealed class PostgresFixture : IAsyncLifetime
     public ChatDbContext CreateDbContext() =>
         new(new DbContextOptionsBuilder<ChatDbContext>().UseNpgsql(ConnectionString).Options);
 
+    public ModelsDbContext CreateModelsDbContext() =>
+        new(new DbContextOptionsBuilder<ModelsDbContext>().UseNpgsql(ConnectionString).Options);
+
     public async Task InitializeAsync()
     {
         if (!DockerAvailability.IsAvailable)
@@ -26,6 +29,9 @@ public sealed class PostgresFixture : IAsyncLifetime
 
         await using var db = CreateDbContext();
         await db.Database.MigrateAsync();
+
+        await using var modelsDb = CreateModelsDbContext();
+        await modelsDb.Database.MigrateAsync();
     }
 
     public async Task DisposeAsync()
