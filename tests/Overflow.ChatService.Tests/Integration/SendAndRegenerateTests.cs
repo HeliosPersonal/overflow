@@ -111,6 +111,53 @@ public class SendAndRegenerateTests(PostgresFixture pg)
     }
 
     [DockerFact]
+    public async Task Send_AdminOnlyModel_IsRejectedForNonAdmins_AndAllowedForAdmins()
+    {
+        var topic = await SeedTopic();
+        await using var db = pg.CreateDbContext();
+
+        var denied = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", FakeModelRegistry.ModelHidden), default);
+        Assert.Equal("unknown_model", denied.Error.Code);
+        Assert.Equal(0, _limiter.Calls);
+
+        var allowed = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", FakeModelRegistry.ModelHidden, IsAdmin: true), default);
+        Assert.True(allowed.IsSuccess);
+        await Drain(allowed.Value);
+    }
+
+    [DockerFact]
+    public async Task Send_WhenTheTopicModelIsNoLongerAvailable_FallsBackToTheCatalogDefault()
+    {
+        var topic = await SeedTopic();
+        await using (var setup = pg.CreateDbContext())
+        {
+            await setup.Topics.Where(t => t.Id == topic.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.DefaultModelId, FakeModelRegistry.ModelHidden));
+        }
+
+        await using var db = pg.CreateDbContext();
+        var result = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", null), default);
+        await Drain(result.Value);
+
+        await using var read = pg.CreateDbContext();
+        Assert.Equal(FakeModelRegistry.ModelA, (await read.Topics.SingleAsync(t => t.Id == topic.Id)).DefaultModelId);
+    }
+
+    [DockerFact]
+    public async Task Regenerate_AdminOnlyModel_IsRejectedForNonAdmins()
+    {
+        var topic = await SeedTopic();
+        await using var db = pg.CreateDbContext();
+        var sent = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", null), default);
+        await Drain(sent.Value);
+        var userId = (await db.Messages.AsNoTracking().SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.User)).Id;
+
+        var denied = await Regen(db).Handle(new RegenerateMessageCommand(topic.UserId, topic.Id, userId, FakeModelRegistry.ModelHidden), default);
+
+        Assert.Equal("unknown_model", denied.Error.Code);
+    }
+
+    [DockerFact]
     public async Task Send_PersistsUserMessage_StreamsReply_AndMarksFirstExchange()
     {
         var topic = await SeedTopic();

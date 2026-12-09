@@ -12,7 +12,7 @@ using Overflow.ChatService.Options;
 
 namespace Overflow.ChatService.Features.Messages.Commands;
 
-public record RegenerateMessageCommand(string UserId, Guid TopicId, Guid UserMessageId, string? ModelId, bool WebSearch = false)
+public record RegenerateMessageCommand(string UserId, Guid TopicId, Guid UserMessageId, string? ModelId, bool WebSearch = false, bool IsAdmin = false)
     : ICommand<Result<IAsyncEnumerable<ChatStreamEvent>, ChatError>>;
 
 public class RegenerateMessageHandler(
@@ -35,8 +35,8 @@ public class RegenerateMessageHandler(
             return DomainErrors.TopicNotFound;
         }
 
-        var modelId = request.ModelId ?? topic.DefaultModelId;
-        var model = models.Find(modelId);
+        var modelId = ModelResolution.Resolve(models, request.ModelId, topic.DefaultModelId, request.IsAdmin);
+        var model = models.FindFor(modelId, request.IsAdmin);
         if (model is null)
         {
             return DomainErrors.UnknownModel;

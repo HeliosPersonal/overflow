@@ -20,6 +20,8 @@ public static class ChatErrorHttpExtensions
                     response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
                 }
                 return Results.Json(body, statusCode: StatusCodes.Status429TooManyRequests);
+            case ChatErrorKind.Unavailable:
+                return Results.Json(body, statusCode: StatusCodes.Status503ServiceUnavailable);
             default:
                 return Results.BadRequest(body);
         }

@@ -60,6 +60,11 @@ locals {
     chat       = "production_chats"
   }
 
+  # Shared by BOTH environments: the model catalog is one database (no staging_/production_ prefix).
+  pg_shared_dbs = {
+    models = "shared_chat_models"
+  }
+
   # ---------- RabbitMQ (shared, single instance) ----------
   rabbitmq_host              = data.terraform_remote_state.infra.outputs.rabbitmq_host              # rabbitmq.infra-production.svc.cluster.local
   rabbitmq_amqp_port         = data.terraform_remote_state.infra.outputs.rabbitmq_amqp_port         # 5672

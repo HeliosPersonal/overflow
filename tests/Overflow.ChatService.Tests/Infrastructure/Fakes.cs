@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Overflow.ChatService.Infrastructure;
 using Overflow.ChatService.Llm;
+using Overflow.ChatService.Llm.Ollama;
 using Overflow.ChatService.Llm.Search;
 using Overflow.ChatService.Options;
 
@@ -74,6 +75,7 @@ public sealed class FakeModelRegistry(FakeChatClient client) : IModelRegistry
 {
     public const string ModelA = "model-a";
     public const string ModelB = "model-b";
+    public const string ModelHidden = "model-hidden";
 
     public string DefaultModelId => ModelA;
 
@@ -81,7 +83,14 @@ public sealed class FakeModelRegistry(FakeChatClient client) : IModelRegistry
     [
         new() { Id = ModelA, Provider = "ollama", DisplayName = "A", ContextWindow = 8192 },
         new() { Id = ModelB, Provider = "ollama", DisplayName = "B", ContextWindow = 8192, SupportsTools = true },
+        new() { Id = ModelHidden, Provider = "ollama", DisplayName = "Hidden", ContextWindow = 8192, AdminOnly = true },
     ];
+
+    public ChatModelOptions? FindFor(string modelId, bool isAdmin) =>
+        Find(modelId) is { } m && (isAdmin || !m.AdminOnly) ? m : null;
+
+    public IReadOnlyList<ChatModelOptions> ModelsFor(bool isAdmin) =>
+        isAdmin ? Models : [.. Models.Where(m => !m.AdminOnly)];
 
     public ChatModelOptions? Find(string modelId) => Models.FirstOrDefault(m => m.Id == modelId);
 
@@ -175,4 +184,63 @@ public sealed class FakeSearchSessionFactory : ISearchSessionFactory
 
     public SearchSession Create(string userId) =>
         new(Provider, Quota, new SearchOptions { Url = "http://searxng:8080" }, userId);
+}
+
+public sealed class FakeSnapshotRefresh : Overflow.ChatService.Llm.Catalog.IModelSnapshotRefresh
+{
+    public int Calls { get; private set; }
+
+    public Task RefreshAsync(CancellationToken ct)
+    {
+        Calls++;
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeOllamaAdmin : IOllamaAdmin
+{
+    public List<OllamaModelInfo> Installed { get; set; } = [];
+    public bool ThrowOnList { get; set; }
+    public bool ThrowOnPull { get; set; }
+    public List<string> Deleted { get; } = [];
+    public List<PullProgress> Progress { get; set; } = [new("pulling manifest", 0, 0), new("downloading", 50, 100), new("success", 100, 100)];
+
+    /// <summary>Awaited inside the pull stream (lets tests keep a pull "running").</summary>
+    public Func<CancellationToken, Task>? OnPull { get; set; }
+
+    public Task<IReadOnlyList<OllamaModelInfo>> ListInstalledAsync(CancellationToken ct) =>
+        ThrowOnList ? throw new HttpRequestException("ollama down") : Task.FromResult<IReadOnlyList<OllamaModelInfo>>(Installed);
+
+    public async IAsyncEnumerable<PullProgress> PullAsync(string name, [EnumeratorCancellation] CancellationToken ct)
+    {
+        if (OnPull is not null)
+        {
+            await OnPull(ct);
+        }
+
+        if (ThrowOnPull)
+        {
+            throw new HttpRequestException("pull failed");
+        }
+
+        foreach (var p in Progress)
+        {
+            yield return p;
+        }
+    }
+
+    public Task DeleteAsync(string name, CancellationToken ct)
+    {
+        Deleted.Add(name);
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class FakeHostLifetime : Microsoft.Extensions.Hosting.IHostApplicationLifetime
+{
+    private readonly CancellationTokenSource _stopping = new();
+    public CancellationToken ApplicationStarted => CancellationToken.None;
+    public CancellationToken ApplicationStopping => _stopping.Token;
+    public CancellationToken ApplicationStopped => CancellationToken.None;
+    public void StopApplication() => _stopping.Cancel();
 }

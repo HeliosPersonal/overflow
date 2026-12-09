@@ -30,6 +30,12 @@ public class ChatErrorHttpTests
     }
 
     [Fact]
+    public async Task Unavailable_Maps503()
+    {
+        Assert.Equal(503, (await Execute(DomainErrors.OllamaUnavailable)).Response.StatusCode);
+    }
+
+    [Fact]
     public async Task Conflict_Maps409()
     {
         Assert.Equal(409, (await Execute(DomainErrors.GenerationInProgress)).Response.StatusCode);
