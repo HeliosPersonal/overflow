@@ -11,7 +11,7 @@ export function decodeRealmRoles(accessToken: string): string[] {
 }
 
 /**
- * Fetches `/profiles/me` from ProfileService (source of truth for displayName/reputation/avatar).
+ * Fetches `/profiles/me` from ProfileService (source of truth for displayName/avatar).
  * Returns `null` when the backend is unavailable or answers with a non-2xx status; network errors
  * propagate so callers can log them in their own context.
  */

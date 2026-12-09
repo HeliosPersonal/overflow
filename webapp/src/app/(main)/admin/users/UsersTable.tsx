@@ -126,7 +126,7 @@ export default function UsersTable({data}: Props) {
             <div className="flex items-center justify-between gap-3">
                 <AdminSearchForm placeholder="Search by name or email..." className="flex-1 max-w-md"/>
                 <div className="flex items-center gap-3">
-                    <p className="text-sm text-foreground-500">{data.totalCount} user(s)</p>
+                    <p className="text-sm text-foreground-600">{data.totalCount} user(s)</p>
                     {selected.size > 0 && (
                         <Button
                             variant="danger-soft"
@@ -157,7 +157,6 @@ export default function UsersTable({data}: Props) {
                         <th className="text-left px-4 py-3 font-medium">Display Name</th>
                         <th className="text-left px-4 py-3 font-medium">Email</th>
                         <th className="text-left px-4 py-3 font-medium">Description</th>
-                        <th className="text-right px-4 py-3 font-medium w-28">Reputation</th>
                         <th className="text-right px-4 py-3 font-medium w-32">Joined</th>
                         <th className="px-4 py-3 w-24"/>
                     </tr>
@@ -176,7 +175,7 @@ export default function UsersTable({data}: Props) {
                     ))}
                     {profiles.length === 0 && (
                         <tr>
-                            <td colSpan={8} className="px-4 py-8 text-center text-default-400">
+                            <td colSpan={7} className="px-4 py-8 text-center text-default-400">
                                 No users found.
                             </td>
                         </tr>
@@ -193,7 +192,7 @@ export default function UsersTable({data}: Props) {
                 isLoading={isPending} onConfirm={handleDelete}
             >
                 Are you sure you want to delete <strong>{deletingUser?.displayName}</strong>?
-                This will remove the user from Keycloak, delete their profile, questions, answers, and votes.
+                This will remove the user from Keycloak, delete their profile, chats and statistics.
                 This cannot be undone.
             </ConfirmDeleteDialog>
 
@@ -202,7 +201,7 @@ export default function UsersTable({data}: Props) {
                 isLoading={bulkDeleting} onConfirm={handleBulkDelete} confirmLabel={`Delete ${selected.size} user(s)`}
             >
                 Are you sure you want to delete <strong>{selected.size}</strong> user(s)?
-                All their data (profiles, questions, answers, votes) will be permanently removed.
+                All their data (profile, chats, statistics) will be permanently removed.
                 This cannot be undone.
             </ConfirmDeleteDialog>
         </div>

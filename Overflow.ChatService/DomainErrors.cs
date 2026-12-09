@@ -1,0 +1,23 @@
+namespace Overflow.ChatService;
+
+public enum ChatErrorKind { Validation, NotFound, Conflict, RateLimited }
+
+public sealed record ChatError(ChatErrorKind Kind, string Code, string Message, TimeSpan? RetryAfter = null);
+
+public static class DomainErrors
+{
+    public static readonly ChatError TopicNotFound = new(ChatErrorKind.NotFound, "topic_not_found", "Topic not found.");
+    public static readonly ChatError MessageNotFound = new(ChatErrorKind.NotFound, "message_not_found", "Message not found.");
+    public static readonly ChatError UnknownModel = new(ChatErrorKind.Validation, "unknown_model", "Unknown model.");
+    public static readonly ChatError ContentRequired = new(ChatErrorKind.Validation, "content_required", "Message cannot be empty.");
+    public static readonly ChatError ContentTooLong = new(ChatErrorKind.Validation, "content_too_long", "Message is too long.");
+    public static readonly ChatError TitleInvalid = new(ChatErrorKind.Validation, "title_invalid", "Title must be 1–120 characters.");
+    public static readonly ChatError NotLatestTurn = new(ChatErrorKind.Validation, "not_latest_turn", "Only the latest answer can be regenerated.");
+    public static readonly ChatError NotAssistantMessage = new(ChatErrorKind.Validation, "not_assistant_message", "Only assistant messages can be rated.");
+    public static readonly ChatError GenerationInProgress = new(ChatErrorKind.Conflict, "generation_in_progress", "A reply is already being generated.");
+
+    public static readonly ChatError TopicLimitReached = new(ChatErrorKind.RateLimited, "topic_limit_reached", "Topic limit reached. Delete some chats to create new ones.");
+
+    public static ChatError RateLimited(TimeSpan retryAfter) =>
+        new(ChatErrorKind.RateLimited, "rate_limited", "Too many messages. Try again later.", retryAfter);
+}

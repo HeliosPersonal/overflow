@@ -1,0 +1,41 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      dotnet-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /webapp
+    schedule:
+      interval: weekly
+    groups:
+      webapp-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: docker
+    directories:
+      - /Overflow.ChatService
+      - /Overflow.EstimationService
+      - /Overflow.NotificationService
+      - /Overflow.ProfileService
+      - /Overflow.StatsService
+      - /webapp
+    schedule:
+      interval: weekly

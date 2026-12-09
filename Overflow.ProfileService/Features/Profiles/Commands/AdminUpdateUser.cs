@@ -33,7 +33,7 @@ public class AdminUpdateUserHandler(ProfileDbContext db, ILogger<AdminUpdateUser
             request.UserId, profile.DisplayName);
 
         return new ProfileDto(profile.Id, profile.DisplayName, profile.Email, profile.Description, profile.AvatarUrl,
-            profile.Reputation, profile.JoinedAt, profile.ThemePreference);
+            profile.JoinedAt, profile.ThemePreference);
     }
 }
 

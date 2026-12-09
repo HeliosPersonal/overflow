@@ -13,13 +13,14 @@ import { createClientLogger } from '@/lib/client-logger';
 import {Card} from '@heroui/react';
 import {Button} from '@/components/ui/Button';
 import {TextInput} from '@/components/ui/Field';
+import {safeCallbackUrl} from '@/lib/safe-callback';
 
 const log = createClientLogger('LoginPage');
 
 export default function LoginPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const callbackUrl = searchParams.get('callbackUrl') || '/';
+    const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
     const urlError = searchParams.get('error');
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(
@@ -37,7 +38,7 @@ export default function LoginPage() {
     });
 
     const onSubmit = async (data: LoginFormData) => {
-        log.debug('Login submit start', { email: data.email, callbackUrl });
+        log.debug('Login submit start', { callbackUrl });
         
         setIsLoading(true);
         setError(null);
@@ -101,7 +102,7 @@ export default function LoginPage() {
                     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
 
                         {error && (
-                            <div className="rounded-lg bg-danger-50 p-3 text-sm text-danger">
+                            <div className="rounded-lg bg-danger-soft p-3 text-sm text-danger">
                                 {error}
                             </div>
                         )}

@@ -5,7 +5,7 @@ export default function LoadingSpinner({label, size = 'md'}: {label?: string; si
     return (
         <div role="status" className="flex flex-col items-center gap-2">
             <Spinner size={size} color="accent" aria-label={label ?? 'Loading'}/>
-            {label && <span className="text-sm text-foreground-500">{label}</span>}
+            {label && <span className="text-sm text-foreground-600">{label}</span>}
         </div>
     );
 }

@@ -23,7 +23,6 @@
         <PackageReference Include="OpenTelemetry.Extensions.Hosting"/>
         <PackageReference Include="Polly"/>
         <PackageReference Include="StackExchange.Redis"/>
-        <PackageReference Include="Typesense" />
         <PackageReference Include="WolverineFx.RabbitMQ"/>
         <!-- Wolverine 6 core no longer ships the Roslyn runtime compiler needed for TypeLoadMode.Dynamic. -->
         <PackageReference Include="WolverineFx.RuntimeCompilation"/>

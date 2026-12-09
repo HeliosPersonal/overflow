@@ -29,6 +29,7 @@ export default function AdminSearchForm({placeholder, className = ''}: {placehol
             className={`flex items-center gap-2 ${className}`}
         >
             <TextInput
+                onCanvas
                 name="search"
                 placeholder={placeholder}
                 value={text}

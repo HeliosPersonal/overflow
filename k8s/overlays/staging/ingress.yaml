@@ -10,100 +10,12 @@
 #   The 'cloudflare-origin' TLS secret is copied here by overflow/terraform.
 #
 # PATH REWRITING:
-#   /api/questions/*  → question-svc:8080/questions/*
-#   /api/tags/*       → question-svc:8080/tags/*
-#   /api/search/*     → search-svc:8080/search/*
 #   /api/stats/*      → stats-svc:8080/stats/*
-#   /api/votes/*      → vote-svc:8080/votes/*
 #   /api/notifications/* → notification-svc:8080/notifications/*
 #   /api/auth/*       → overflow-webapp:3000/api/auth/* (no rewrite)
 #   /*                → overflow-webapp:3000/*
 # ====================================================================================
 
-# ------------------------------------------------------------------------------
-# QUESTION SERVICE INGRESS
-# ------------------------------------------------------------------------------
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: question-svc-ingress
-  namespace: apps-staging
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /questions$1$2
-spec:
-  ingressClassName: nginx
-  tls:
-    - hosts:
-        - staging.devoverflow.org
-      secretName: cloudflare-origin
-  rules:
-    - host: staging.devoverflow.org
-      http:
-        paths:
-          - path: /api/questions(/|$)(.*)
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: question-svc
-                port:
-                  number: 8080
----
-# ------------------------------------------------------------------------------
-# TAGS INGRESS (via Question Service)
-# ------------------------------------------------------------------------------
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: tags-ingress
-  namespace: apps-staging
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /tags$1$2
-spec:
-  ingressClassName: nginx
-  tls:
-    - hosts:
-        - staging.devoverflow.org
-      secretName: cloudflare-origin
-  rules:
-    - host: staging.devoverflow.org
-      http:
-        paths:
-          - path: /api/tags(/|$)(.*)
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: question-svc
-                port:
-                  number: 8080
----
-# ------------------------------------------------------------------------------
-# SEARCH SERVICE INGRESS
-# ------------------------------------------------------------------------------
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: search-svc-ingress
-  namespace: apps-staging
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /search$1$2
-spec:
-  ingressClassName: nginx
-  tls:
-    - hosts:
-        - staging.devoverflow.org
-      secretName: cloudflare-origin
-  rules:
-    - host: staging.devoverflow.org
-      http:
-        paths:
-          - path: /api/search(/|$)(.*)
-            pathType: ImplementationSpecific
-            backend:
-              service:
-                name: search-svc
-                port:
-                  number: 8080
----
 # ------------------------------------------------------------------------------
 # STATS SERVICE INGRESS
 # ------------------------------------------------------------------------------
@@ -133,15 +45,18 @@ spec:
                   number: 8080
 ---
 # ------------------------------------------------------------------------------
-# VOTE SERVICE INGRESS
+# CHAT SERVICE INGRESS (SSE: no buffering, long read timeout)
 # ------------------------------------------------------------------------------
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: vote-svc-ingress
+  name: chat-svc-ingress
   namespace: apps-staging
   annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /votes$1$2
+    nginx.ingress.kubernetes.io/rewrite-target: /chats$1$2
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "330"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "330"
 spec:
   ingressClassName: nginx
   tls:
@@ -152,11 +67,11 @@ spec:
     - host: staging.devoverflow.org
       http:
         paths:
-          - path: /api/votes(/|$)(.*)
+          - path: /api/chats(/|$)(.*)
             pathType: ImplementationSpecific
             backend:
               service:
-                name: vote-svc
+                name: chat-svc
                 port:
                   number: 8080
 ---
@@ -299,6 +214,10 @@ metadata:
   annotations:
     nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
     nginx.ingress.kubernetes.io/proxy-buffers-number: "8"
+    # SSE chat stream (/api/chat/{id}/stream) is served by the webapp: no buffering, 330s read/send timeouts
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "330"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "330"
 spec:
   ingressClassName: nginx
   tls:

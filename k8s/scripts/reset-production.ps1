@@ -1,35 +1,30 @@
 # ====================================================================================
 # PRODUCTION ENVIRONMENT RESET SCRIPT (PowerShell)
 # ====================================================================================
-# Drops and recreates all production databases + Typesense collection so the
+# Drops and recreates all production databases so the
 # environment starts completely fresh before a deploy.
 #
-# ⚠️  THIS DESTROYS ALL PRODUCTION DATA — questions, answers, votes, profiles,
-#     reputation, estimation rooms, search index. This is IRREVERSIBLE.
+# ⚠️  THIS DESTROYS ALL PRODUCTION DATA — chats, profiles,
+#     estimation rooms, stats. This is IRREVERSIBLE.
 #
 # What it does:
 #   1. Scales down all deployments in apps-production to 0 (prevents writes during reset)
-#   2. Drops & recreates 5 PostgreSQL databases (via a temporary pod):
-#        production_questions, production_profiles, production_votes,
-#        production_stats, production_estimations
-#   3. Drops & recreates the Typesense collection: production_questions
-#   4. Deletes all queues and exchanges in RabbitMQ vhost: overflow-production
+#   2. Drops & recreates 4 PostgreSQL databases (via a temporary pod):
+#        production_profiles, production_stats, production_chats,
+#        production_estimations
+#   3. Deletes all queues and exchanges in RabbitMQ vhost: overflow-production
 #        (Wolverine auto-recreates them on next startup)
-#   5. Scales deployments back up to 1
-#   6. Pulls the Ollama model (qwen3.5:4b) so the DataSeeder can generate content
-#
-# Note: Default tags are auto-seeded by QuestionService on startup when the Tags
-#       table is empty — no manual tag creation needed after a reset.
+#   4. Scales deployments back up to 1
+#   5. Pulls the Ollama model (qwen3.5:4b)
 #
 # Prerequisites:
 #   - kubectl configured and pointing at the correct cluster
 #   - postgres.infra-production.svc.cluster.local reachable from the cluster
-#   - typesense.infra-production.svc.cluster.local reachable from the cluster
 #   - rabbitmq.infra-production.svc.cluster.local:15672 (management API) reachable
-#   - PGPASSWORD, TYPESENSE_API_KEY, RABBITMQ_USER, RABBITMQ_PASSWORD available
+#   - PGPASSWORD, RABBITMQ_USER, RABBITMQ_PASSWORD available
 #
 # Usage:
-#   $env:PGPASSWORD="<pw>"; $env:TYPESENSE_API_KEY="<key>"; $env:RABBITMQ_USER="<user>"; $env:RABBITMQ_PASSWORD="<pw>"; .\reset-production.ps1
+#   $env:PGPASSWORD="<pw>"; $env:RABBITMQ_USER="<user>"; $env:RABBITMQ_PASSWORD="<pw>"; .\reset-production.ps1
 #   .\reset-production.ps1 -DryRun
 # ====================================================================================
 
@@ -43,27 +38,21 @@ $NAMESPACE            = "apps-production"
 $PG_HOST              = "postgres.infra-production.svc.cluster.local"
 $PG_PORT              = "5432"
 $PG_USER              = "postgres"
-$TYPESENSE_HOST       = "typesense.infra-production.svc.cluster.local"
-$TYPESENSE_PORT       = "8108"
-$TYPESENSE_COLLECTION = "production_questions"
 $RABBITMQ_HOST        = "rabbitmq.infra-production.svc.cluster.local"
 $RABBITMQ_MGMT_PORT   = "15672"
 $RABBITMQ_VHOST       = "overflow-production"
 
 $PG_DATABASES = @(
-    "production_questions"
     "production_profiles"
-    "production_votes"
     "production_stats"
+    "production_chats"
     "production_estimations"
 )
 
 $DEPLOYMENTS = @(
-    "question-svc"
-    "search-svc"
     "profile-svc"
     "stats-svc"
-    "vote-svc"
+    "chat-svc"
     "estimation-svc"
     "overflow-webapp"
     "notification-svc"
@@ -106,13 +95,11 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Require-Env "PGPASSWORD"
-Require-Env "TYPESENSE_API_KEY"
 Require-Env "RABBITMQ_USER"
 Require-Env "RABBITMQ_PASSWORD"
 
 Write-Host "  ✅ Namespace $NAMESPACE exists"
 Write-Host "  ✅ PGPASSWORD is set"
-Write-Host "  ✅ TYPESENSE_API_KEY is set"
 Write-Host "  ✅ RABBITMQ_USER is set"
 Write-Host "  ✅ RABBITMQ_PASSWORD is set"
 
@@ -125,15 +112,12 @@ if (-not $DryRun) {
     Write-Host "║  ⚠️   WARNING: PRODUCTION ENVIRONMENT RESET                 ║"
     Write-Host "║                                                            ║"
     Write-Host "║  This will PERMANENTLY DESTROY all production data:        ║"
-    Write-Host "║    • All questions, answers, and comments                  ║"
-    Write-Host "║    • All user profiles and reputation                      ║"
-    Write-Host "║    • All votes                                             ║"
+    Write-Host "║    • All chats and messages                                ║"
+    Write-Host "║    • All user profiles                                     ║"
     Write-Host "║    • All stats and projections                             ║"
     Write-Host "║    • All estimation rooms and history                      ║"
-    Write-Host "║    • The Typesense search index                            ║"
     Write-Host "║                                                            ║"
     Write-Host "║  Databases: $($PG_DATABASES -join ' ')"
-    Write-Host "║  Collection: $TYPESENSE_COLLECTION"
     Write-Host "║                                                            ║"
     Write-Host "║  THIS CANNOT BE UNDONE.                                    ║"
     Write-Host "╚══════════════════════════════════════════════════════════════╝"
@@ -220,48 +204,7 @@ if ($DryRun) {
 }
 
 # ============================================================================
-# 3. Drop Typesense collection
-# ============================================================================
-Write-Host ""
-Write-Host "🔍 Resetting Typesense collection '$TYPESENSE_COLLECTION'..."
-
-$TYPESENSE_URL = "http://${TYPESENSE_HOST}:${TYPESENSE_PORT}"
-
-if ($DryRun) {
-    Write-Host "  [dry-run] DELETE $TYPESENSE_URL/collections/$TYPESENSE_COLLECTION"
-    Write-Host "  [dry-run] (collection will be recreated by search-svc on next startup)"
-} else {
-    $POD_NAME = "production-reset-ts-$PID"
-    Write-Host "  ▶ Launching temporary pod $POD_NAME..."
-
-    kubectl run $POD_NAME `
-        --namespace=infra-production `
-        --image=curlimages/curl:8.11.1 `
-        --restart=Never `
-        --command -- sleep 300 2>&1 | Out-Null
-
-    kubectl wait --for=condition=Ready "pod/$POD_NAME" `
-        --namespace=infra-production --timeout=60s
-
-    Write-Host "  ▶ Dropping collection $TYPESENSE_COLLECTION..."
-    $result = kubectl exec $POD_NAME --namespace=infra-production -- `
-        curl -s -o /dev/null -w "%{http_code}" -X DELETE `
-        "$TYPESENSE_URL/collections/$TYPESENSE_COLLECTION" `
-        -H "X-TYPESENSE-API-KEY: $env:TYPESENSE_API_KEY" 2>&1
-    if ($result -eq "200") {
-        Write-Host "  ✅ collection dropped"
-    } else {
-        Write-Host "  ⚠️  collection not found or already deleted (HTTP $result) — continuing"
-    }
-
-    Write-Host "  ▶ Cleaning up temporary pod..."
-    kubectl delete pod $POD_NAME --namespace=infra-production --ignore-not-found 2>&1 | Out-Null
-
-    Write-Host "  ℹ️  The collection will be auto-recreated by search-svc on next startup"
-}
-
-# ============================================================================
-# 4. Purge RabbitMQ queues and exchanges
+# 3. Purge RabbitMQ queues and exchanges
 # ============================================================================
 Write-Host ""
 Write-Host "🐇 Purging RabbitMQ vhost '$RABBITMQ_VHOST'..."
@@ -346,7 +289,7 @@ print('Done')
 }
 
 # ============================================================================
-# 5. Scale deployments back up
+# 4. Scale deployments back up
 # ============================================================================
 Write-Host ""
 Write-Host "⬆️  Scaling deployments back up..."
@@ -362,7 +305,7 @@ foreach ($DEPLOY in $DEPLOYMENTS) {
 }
 
 # ============================================================================
-# 6. Pull Ollama model
+# 5. Pull Ollama model
 # ============================================================================
 $OLLAMA_MODEL = "qwen3.5:4b"
 Write-Host ""
@@ -398,7 +341,6 @@ Write-Host "✨ Production reset complete!"
 Write-Host ""
 Write-Host "   Namespace : $NAMESPACE"
 Write-Host "   Postgres  : $($PG_DATABASES -join ' ')"
-Write-Host "   Typesense : $TYPESENSE_COLLECTION"
 Write-Host "   RabbitMQ  : vhost '$RABBITMQ_VHOST' (queues + exchanges purged)"
 Write-Host "   Ollama    : $OLLAMA_MODEL (infra-production)"
 Write-Host ""

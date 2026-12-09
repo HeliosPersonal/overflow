@@ -30,4 +30,4 @@ offered fix is an SDK downgrade. Revisit when the SDK bumps zod.
 
 ## Unverified after the .NET 11 upgrade
 
-Smoke-tested Stats, Question, Profile, Vote, Estimation (health, migrations, Marten projections, Wolverine outbox startup, Redis backplane). Not exercised: RabbitMQ event flow end-to-end, Search, Notification, DataSeeder, Keycloak auth, Docker image builds, the Aspire AppHost run.
+Smoke-tested Stats, Profile, Estimation, Chat (health, migrations, Marten projections, Wolverine outbox startup, Redis backplane). Question/Vote services were removed in the chat rework. Not exercised: RabbitMQ event flow end-to-end, Notification, Keycloak auth, Docker image builds, the Aspire AppHost run.

@@ -10,10 +10,9 @@ const logger = createLogger('auth');
 const PROFILE_REFRESH_INTERVAL = 60;
 
 /** Copies the mutable ProfileService fields onto the session user. */
-function applyProfile(token: JWT, profile: { displayName?: string; reputation?: number; avatarUrl?: string | null }) {
+function applyProfile(token: JWT, profile: { displayName?: string; avatarUrl?: string | null }) {
     if (!token.user) return;
     token.user.displayName = profile.displayName ?? token.user.displayName;
-    token.user.reputation = profile.reputation ?? token.user.reputation;
     token.user.avatarUrl = profile.avatarUrl !== undefined ? profile.avatarUrl : token.user.avatarUrl;
 }
 
@@ -22,7 +21,6 @@ function onCredentialsSignIn(token: JWT, user: User, now: number): JWT {
     token.user = {
         id: user.id,
         displayName: user.displayName,
-        reputation: user.reputation,
         roles: (user as typeof user & { roles: string[] }).roles ?? [],
         email: user.email || '',
         emailVerified: user.emailVerified ?? null,
@@ -60,7 +58,6 @@ async function onKeycloakSignIn(
         : {
             id: '',
             displayName: '',
-            reputation: 0,
             roles: kcRoles,
             email: '',
             emailVerified: null,
@@ -76,7 +73,7 @@ async function onKeycloakSignIn(
 
 /**
  * Token still valid — but periodically re-fetch the profile from ProfileService so session data
- * (displayName/reputation) stays reasonably current. Mutable profile data displayed in the UI
+ * (displayName) stays reasonably current. Mutable profile data displayed in the UI
  * (UserMenu) is fetched directly from ProfileService in TopNav — this is just for session consistency.
  */
 async function refreshProfileIfStale(token: JWT, now: number): Promise<JWT> {
@@ -122,7 +119,7 @@ async function refreshAccessToken(token: JWT, now: number): Promise<JWT> {
         token.accessTokenExpires = now + refreshed.expires_in!;
 
         // Re-fetch profile from ProfileService on every token refresh
-        // so displayName/reputation stay current (ProfileService = source of truth)
+        // so displayName stays current (ProfileService = source of truth)
         try {
             const profile = await fetchMyProfile(refreshed.access_token);
             if (profile) applyProfile(token, profile);

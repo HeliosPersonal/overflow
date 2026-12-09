@@ -1,0 +1,22 @@
+# ====================================================================================
+# CHAT SERVICE - Kustomization
+# ====================================================================================
+# Dependencies:
+# - PostgreSQL (chat db) for topics and messages
+# - RabbitMQ for ChatTopicCreated/Deleted, ChatMessageCompleted/Rated
+# - Redis for quotas and the per-user generation lock
+# - Ollama (infra-production) for LLM inference
+# - Keycloak for authentication
+# ====================================================================================
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - deployment.yaml
+  - service.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: chat-svc
+      app.kubernetes.io/part-of: overflow

@@ -7,21 +7,15 @@ namespace Overflow.ProfileService.Features.Profiles.Queries;
 
 // ─── Get Profiles (list) ─────────────────────────────────────────────────
 
-public record GetProfilesQuery(string? SortBy) : IQuery<List<ProfileDto>>;
+public record GetProfilesQuery : IQuery<List<ProfileDto>>;
 
 public class GetProfilesHandler(ProfileDbContext db) : IRequestHandler<GetProfilesQuery, List<ProfileDto>>
 {
-    private const string SortByReputation = "reputation";
-
     public async Task<List<ProfileDto>> Handle(GetProfilesQuery request, CancellationToken cancellationToken)
     {
-        var query = db.UserProfiles.AsNoTracking().AsQueryable();
-        query = request.SortBy == SortByReputation
-            ? query.OrderByDescending(x => x.Reputation)
-            : query.OrderBy(x => x.DisplayName);
-
-        return await query
-            .Select(x => new ProfileDto(x.Id, x.DisplayName, x.Email, x.Description, x.AvatarUrl, x.Reputation, x.JoinedAt,
+        return await db.UserProfiles.AsNoTracking()
+            .OrderBy(x => x.DisplayName)
+            .Select(x => new ProfileDto(x.Id, x.DisplayName, x.Email, x.Description, x.AvatarUrl, x.JoinedAt,
                 x.ThemePreference))
             .ToListAsync(cancellationToken);
     }
@@ -41,7 +35,7 @@ public class GetProfileByIdHandler(ProfileDbContext db) : IRequestHandler<GetPro
         return profile is null
             ? null
             : new ProfileDto(profile.Id, profile.DisplayName, profile.Email, profile.Description, profile.AvatarUrl,
-                profile.Reputation, profile.JoinedAt, profile.ThemePreference);
+                profile.JoinedAt, profile.ThemePreference);
     }
 }
 
@@ -57,7 +51,7 @@ public class GetProfileBatchHandler(ProfileDbContext db)
         return await db.UserProfiles
             .AsNoTracking()
             .Where(x => request.Ids.Contains(x.Id))
-            .Select(x => new ProfileSummaryDto(x.Id, x.DisplayName, x.Reputation, x.AvatarUrl))
+            .Select(x => new ProfileSummaryDto(x.Id, x.DisplayName, x.AvatarUrl))
             .ToListAsync(cancellationToken);
     }
 }

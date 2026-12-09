@@ -14,7 +14,7 @@ public class KeycloakAdminClient(HttpClient http, ILogger<KeycloakAdminClient> l
     /// Email domain used for anonymous (guest) user placeholder emails.
     /// Must match the constant in <c>webapp/src/lib/keycloak-admin.ts</c>.
     /// </summary>
-    public const string AnonymousEmailDomain = "@anonymous.overflow.local";
+    public const string AnonymousEmailDomain = Overflow.Common.AuthConstants.AnonymousEmailDomain;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

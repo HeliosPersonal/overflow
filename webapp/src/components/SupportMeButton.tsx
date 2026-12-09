@@ -4,6 +4,7 @@ import { Coffee } from 'lucide-react';
 import { BUY_ME_A_COFFEE_URL } from '@/lib/constants';
 import {LinkButton} from '@/components/ui/Button';
 import Hint from '@/components/ui/Hint';
+import {Surface} from "@/components/ui/Surface";
 
 type Props = {
     /**
@@ -27,7 +28,7 @@ const LINK_PROPS = {
 export default function SupportMeButton({ variant = 'compact', collapsed = false }: Props) {
     if (variant === 'prominent') {
         return (
-            <div className="rounded-2xl bg-content2 border border-content3 shadow-raise-sm p-4 flex flex-col gap-3">
+            <Surface className="p-4 flex flex-col gap-3">
                 <div className="flex items-center gap-2">
                     <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-amber-100/60 dark:bg-amber-900/20">
                         <Coffee size={16} className="text-amber-500 dark:text-amber-400/80" />
@@ -47,7 +48,7 @@ export default function SupportMeButton({ variant = 'compact', collapsed = false
                 >
                     Buy me a coffee
                 </LinkButton>
-            </div>
+            </Surface>
         );
     }
 

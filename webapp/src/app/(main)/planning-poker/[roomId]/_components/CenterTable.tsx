@@ -24,7 +24,6 @@ export default function CenterTable({room, hasTasks, isModerator, isArchived, is
     return (
         <div
             className="absolute bg-gradient-to-br from-content2 via-content2 to-content3/50
-                border border-content3/80
                 shadow-[0_0_0_1px_rgba(255,255,255,0.04),0_8px_60px_rgba(0,0,0,0.12),0_2px_12px_rgba(0,0,0,0.06)]
                 flex flex-col items-center justify-center gap-3"
             style={{
@@ -32,7 +31,7 @@ export default function CenterTable({room, hasTasks, isModerator, isArchived, is
                 width: `${centerRx * 2}px`, height: `${centerRy * 2}px`, borderRadius: '50%',
             }}
         >
-            <div className="text-xs font-semibold uppercase tracking-wider text-foreground-400 text-center leading-snug max-w-[70%] break-words">
+            <div className="text-xs font-semibold uppercase tracking-wider text-foreground-600 text-center leading-snug max-w-[70%] break-words">
                 {getRoundLabel(room, hasTasks)}
             </div>
 
@@ -45,7 +44,7 @@ export default function CenterTable({room, hasTasks, isModerator, isArchived, is
                             startContent={!actionLoading ? <Eye className="h-5 w-5"/> : undefined}
                             className={`${revealClass}
                                 shadow-lg shadow-primary/25 hover:shadow-xl hover:shadow-primary/35 hover:scale-[1.02]
-                                active:scale-95 transition-all duration-200
+                                active:scale-95 transition-[transform,box-shadow] duration-200
                                 ${allVoted ? 'animate-pulse' : ''}`}>
                             Reveal
                         </Button>
@@ -67,7 +66,7 @@ export default function CenterTable({room, hasTasks, isModerator, isArchived, is
             )}
 
             {showWaitingMessage && (
-                <span className="text-xs text-foreground-400">Waiting for reveal…</span>
+                <span className="text-xs text-foreground-600">Waiting for reveal…</span>
             )}
         </div>
     );

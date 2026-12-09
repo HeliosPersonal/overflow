@@ -4,7 +4,7 @@
  * Single source of truth for every color used in the app.
  * Edit palettes here → `css.ts` turns them into the CSS variables HeroUI v3
  * reads (`--accent`, `--surface`, …) plus the numbered-scale aliases used by
- * the app (`bg-primary-100`, `text-foreground-400`, `bg-content2`, …), and any
+ * the app (`bg-primary-100`, `text-foreground-600`, `bg-content2`, …), and any
  * JS code that needs raw hex values imports them from this file.
  *
  * Each semantic palette: 50–900 shades + DEFAULT + foreground (contrast text)
@@ -110,8 +110,28 @@ export const zinc = {
 // ── Theme-specific compositions ─────────────────────────────────────────────
 // These combine the raw palettes above into the shapes css.ts needs.
 
+// ── Per-theme accent DEFAULTs ───────────────────────────────────────────────
+// The same hue is used both as a button fill (with `foreground` on top) and as text on cards /
+// the canvas, so DEFAULT must pass AA (4.5:1) in both roles. Light theme: the -600/-700 shades
+// (white foreground). Dark theme: the light shades (black foreground), like success/warning.
+// Numbered scales (`bg-danger-100`, …) are unchanged. Enforced in contrast.test.ts.
+const lightAccent = {
+  secondary: {...secondary, DEFAULT: secondary[600], foreground: "#ffffff"},
+  danger:    {...danger,    DEFAULT: danger[600],    foreground: "#ffffff"},
+  success:   {...success,   DEFAULT: success[700],   foreground: "#ffffff"},
+  warning:   {...warning,   DEFAULT: warning[700],   foreground: "#ffffff"},
+} as const;
+
+const darkAccent = {
+  secondary: {...secondary, DEFAULT: secondary[300], foreground: "#000000"},
+  danger:    {...danger,    DEFAULT: danger[300],    foreground: "#000000"},
+  success,
+  warning,
+} as const;
+
 export const lightTheme = {
-  background: "#FFFFFF",
+  // Grey canvas → near-white chrome → white cards: lighter = closer (STYLE.md §1).
+  background: zinc[100],
   foreground: {
     DEFAULT: "#11181C",
     ...zinc, // 50=lightest … 900=darkest
@@ -121,10 +141,10 @@ export const lightTheme = {
     DEFAULT: brand[500],
     foreground: "#ffffff",
   },
-  secondary,
-  danger,
-  success,
-  warning,
+  secondary: lightAccent.secondary,
+  danger: lightAccent.danger,
+  success: lightAccent.success,
+  warning: lightAccent.warning,
   default: {
     ...zinc,
     DEFAULT: zinc[300],
@@ -133,10 +153,15 @@ export const lightTheme = {
   divider: "rgba(0,0,0,0.12)" as string,
   focus: brand[500],
   overlay: "#000000",
-  content1: { DEFAULT: "#ffffff",  foreground: "#11181C" },
-  content2: { DEFAULT: zinc[100],  foreground: zinc[800] },
-  content3: { DEFAULT: zinc[200],  foreground: zinc[700] },
-  content4: { DEFAULT: zinc[300],  foreground: zinc[600] },
+  // HeroUI components (Card, popovers) read --surface/--overlay; they must be white cards,
+  // not the near-white chrome, or they vanish against the grey canvas.
+  surface: { DEFAULT: "#ffffff", foreground: "#11181C" },
+  surfaceSecondary: { DEFAULT: zinc[100], foreground: zinc[800] },
+  surfaceTertiary: { DEFAULT: zinc[200], foreground: zinc[700] },
+  content1: { DEFAULT: zinc[50],   foreground: "#11181C" }, // chrome: nav, sidebars
+  content2: { DEFAULT: "#ffffff",  foreground: zinc[800] }, // cards
+  content3: { DEFAULT: zinc[200],  foreground: zinc[700] }, // interactive / sunken
+  content4: { DEFAULT: zinc[300],  foreground: zinc[600] }, // pressed
 } as const;
 
 export const darkTheme = {
@@ -160,10 +185,10 @@ export const darkTheme = {
     DEFAULT: brand[400],
     foreground: "#ffffff",
   },
-  secondary,
-  danger,
-  success,
-  warning,
+  secondary: darkAccent.secondary,
+  danger: darkAccent.danger,
+  success: darkAccent.success,
+  warning: darkAccent.warning,
   default: {
     // Inverted
     DEFAULT: zinc[700],
@@ -182,6 +207,9 @@ export const darkTheme = {
   divider: "rgba(255,255,255,0.12)" as string,
   focus: brand[400],
   overlay: "#000000",
+  surface: { DEFAULT: zinc[900], foreground: "#ECEDEE" },
+  surfaceSecondary: { DEFAULT: zinc[800], foreground: zinc[300] },
+  surfaceTertiary: { DEFAULT: zinc[700], foreground: zinc[200] },
   content1: { DEFAULT: zinc[900], foreground: "#ECEDEE" },
   content2: { DEFAULT: zinc[800], foreground: zinc[300] },
   content3: { DEFAULT: zinc[700], foreground: zinc[200] },

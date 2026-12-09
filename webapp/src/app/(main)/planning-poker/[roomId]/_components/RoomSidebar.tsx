@@ -11,7 +11,7 @@ export default function RoomSidebar({open, onClose, panel}: {
 }) {
     return (
         <>
-            <div className={`hidden sm:block border-l border-content3 bg-content2/50 backdrop-blur-sm transition-all duration-300 overflow-y-auto
+            <div className={`hidden sm:block border-l border-content3 bg-content2/50 backdrop-blur-sm transition-[width,min-width,border-width] duration-300 overflow-y-auto
                 ${open ? 'w-72 min-w-[280px]' : 'w-0 min-w-0 border-l-0'}`}>
                 {open && (
                     <div className="p-3">

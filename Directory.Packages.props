@@ -29,13 +29,12 @@
     <PackageVersion Include="ZiggyCreatures.FusionCache.Serialization.SystemTextJson" Version="2.10.0" />
     <PackageVersion Include="Aspire.Keycloak.Authentication" Version="17.0.1-preview.1.26602.2" />
     <PackageVersion Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="17.0.1" />
-    <PackageVersion Include="Bogus" Version="35.6.5" />
     <PackageVersion Include="CSharpFunctionalExtensions" Version="3.7.0" />
     <PackageVersion Include="FluentEmail.Core" Version="3.0.2" />
     <PackageVersion Include="FluentEmail.Mailgun" Version="3.0.2" />
     <PackageVersion Include="OllamaSharp" Version="5.5.2" />
-    <PackageVersion Include="Refit" Version="18.1.0" />
-    <PackageVersion Include="Refit.HttpClientFactory" Version="18.1.0" />
+    <PackageVersion Include="Microsoft.Extensions.AI" Version="10.8.0" />
+    <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="10.8.0" />
     <PackageVersion Include="Infisical.Sdk" Version="3.0.4" />
     <PackageVersion Include="Marten" Version="9.64.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
@@ -56,7 +55,6 @@
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="11.1.0" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.1.0" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
-    <PackageVersion Include="HtmlSanitizer" Version="11.0.75" />
     <PackageVersion Include="Npgsql.OpenTelemetry" Version="11.0.0" />
     <PackageVersion Include="OpenTelemetry" Version="1.21.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
@@ -67,10 +65,12 @@
     <PackageVersion Include="OpenTelemetry.Instrumentation.EntityFrameworkCore" Version="1.21.0-beta.2" />
     <PackageVersion Include="Polly" Version="8.9.1" />
     <PackageVersion Include="RabbitMQ.Client" Version="7.3.0" />
-    <PackageVersion Include="Typesense" Version="9.2.0" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.Redis" Version="4.17.0" />
+    <PackageVersion Include="Microsoft.Extensions.Diagnostics.Testing" Version="11.1.0" />
     <PackageVersion Include="WolverineFx" Version="6.68.0" />
     <PackageVersion Include="WolverineFx.EntityFrameworkCore" Version="6.68.0" />
     <PackageVersion Include="WolverineFx.Postgresql" Version="6.68.0" />

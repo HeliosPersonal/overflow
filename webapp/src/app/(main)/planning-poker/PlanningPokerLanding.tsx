@@ -12,6 +12,7 @@ import {AvatarGroup, Chip, Dropdown, Label} from '@heroui/react';
 import {Button} from '@/components/ui/Button';
 import LoadingSpinner from '@/components/ui/LoadingSpinner';
 import Hint from '@/components/ui/Hint';
+import {Surface} from "@/components/ui/Surface";
 
 function retentionLabel(r: PlanningPokerRoomSummary): {text: string; color: 'warning' | 'danger' | 'default'} | null {
     if (r.status === 'Archived' && r.archivedAtUtc) {
@@ -66,21 +67,21 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
     }
 
     return (
-        <div className="min-h-full bg-content1">
+        <div className="min-h-full">
         <div className="px-3 sm:px-6 py-4 sm:py-6 max-w-5xl mx-auto flex flex-col gap-5">
 
             {/* ── Page header ───────────────────────────────────────── */}
             <div className="flex items-center gap-3">
                 <div>
                     <h1 className="text-2xl sm:text-3xl font-bold text-foreground-600">Planning Poker</h1>
-                    <p className="text-foreground-500 text-sm">
+                    <p className="text-foreground-600 text-sm">
                         Estimate as a team using Planning Poker — Fibonacci cards, live voting, instant results.
                     </p>
                 </div>
             </div>
 
             {/* ── Start Planning Poker CTA ──────────────────────────── */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-content2 border border-content3 shadow-raise-sm flex flex-col sm:flex-row sm:items-center gap-4">
+            <Surface className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
                 <div className="flex-1">
                     <h2 className="text-lg sm:text-xl font-semibold text-foreground-700 mb-1">Ready to estimate?</h2>
                     <p className="text-sm text-foreground-500">
@@ -95,18 +96,18 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                 >
                     Start Planning Poker
                 </Button>
-            </div>
+            </Surface>
 
             {/* ── Recent Sessions ───────────────────────────────────── */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-content2 border border-content3 shadow-raise-sm">
+            <Surface as="section" className="p-4 sm:p-5">
                 <h2 className="text-lg sm:text-xl font-semibold text-foreground-600 mb-1">Recent Sessions</h2>
-                <p className="text-xs text-foreground-400 mb-4">
+                <p className="text-xs text-foreground-500 mb-4">
                     Inactive rooms are auto-archived after {recentSessions[0]?.inactiveDaysBeforeArchive ?? 10} days.
                     Archived rooms are permanently deleted after {recentSessions[0]?.archivedDaysBeforeDelete ?? 10} days.
                 </p>
 
                 {!isAuthenticated ? (
-                    <p className="text-foreground-400 text-sm">
+                    <p className="text-foreground-500 text-sm">
                         Sign in to see your recent sessions.
                     </p>
                 ) : sessionsLoading ? (
@@ -114,7 +115,7 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                         <LoadingSpinner label="Loading sessions…"/>
                     </div>
                 ) : recentSessions.length === 0 ? (
-                    <p className="text-foreground-400 text-sm">
+                    <p className="text-foreground-500 text-sm">
                         No sessions yet. Create your first room above!
                     </p>
                 ) : (
@@ -123,7 +124,7 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                         <div className="hidden sm:block overflow-x-auto">
                             <table className="w-full text-sm">
                                 <thead>
-                                    <tr className="border-b border-content3 text-left text-xs text-foreground-400 uppercase tracking-wide">
+                                    <tr className="border-b border-content3 text-left text-xs text-foreground-500 uppercase tracking-wide">
                                         <th className="pb-2 pr-4 font-medium whitespace-nowrap">Created</th>
                                         <th className="pb-2 pr-4 font-medium">Creator</th>
                                         <th className="pb-2 pr-4 font-medium">Title</th>
@@ -143,7 +144,7 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                                                 <td className="py-3 pr-4 whitespace-nowrap text-foreground-500">
                                                     <div>{timeAgo(r.createdAtUtc)}</div>
                                                     {label && (
-                                                        <div className={`text-xs ${label.color === 'danger' ? 'text-danger' : label.color === 'warning' ? 'text-warning-500' : 'text-foreground-400'}`}>
+                                                        <div className={`text-xs ${label.color === 'danger' ? 'text-danger' : label.color === 'warning' ? 'text-warning' : 'text-foreground-500'}`}>
                                                             {label.text}
                                                         </div>
                                                     )}
@@ -189,7 +190,7 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                                 return (
                                     <div
                                         key={r.roomId}
-                                        className="bg-content3/50 border border-content3 rounded-xl p-3 cursor-pointer active:bg-content3 transition-colors"
+                                        className="bg-content3/50 shadow-inset-sm rounded-xl p-3 cursor-pointer active:bg-content3 transition-colors"
                                         onClick={() => router.push(`/planning-poker/${r.roomId}`)}
                                     >
                                         <div className="flex items-start justify-between gap-2 mb-2">
@@ -198,10 +199,10 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                                                     <span className="font-semibold text-foreground-700 truncate">{r.title}</span>
                                                     <RoomStatusChip status={r.status}/>
                                                 </div>
-                                                <div className="text-xs text-foreground-400">
+                                                <div className="text-xs text-foreground-600">
                                                     {timeAgo(r.createdAtUtc)}
                                                     {label && (
-                                                        <span className={`ml-2 ${label.color === 'danger' ? 'text-danger' : label.color === 'warning' ? 'text-warning-500' : ''}`}>
+                                                        <span className={`ml-2 ${label.color === 'danger' ? 'text-danger' : label.color === 'warning' ? 'text-warning' : ''}`}>
                                                             · {label.text}
                                                         </span>
                                                     )}
@@ -228,7 +229,7 @@ export default function PlanningPokerLanding({isAuthenticated}: {isAuthenticated
                         </div>
                     </>
                 )}
-            </div>
+            </Surface>
         </div>
         </div>
     );
@@ -242,7 +243,7 @@ function RoomActionsMenu({room, onArchive, onDelete}: {
     return (
         <Dropdown>
             <Button variant="ghost" isIconOnly size="sm" aria-label="Room actions">
-                <MoreVertical className="h-4 w-4 text-foreground-400"/>
+                <MoreVertical className="h-4 w-4 text-foreground-500"/>
             </Button>
             <Dropdown.Popover placement="bottom end">
                 <Dropdown.Menu aria-label="Room actions" disabledKeys={room.status === 'Archived' ? ['archive'] : []}

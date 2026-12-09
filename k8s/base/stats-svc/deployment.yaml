@@ -2,7 +2,7 @@
 # STATS SERVICE - Deployment
 # ====================================================================================
 # Provides statistics and analytics aggregation using Marten projections
-# Tracks question views, answer counts, user activity metrics
+# Chat usage statistics (Marten projections)
 # ====================================================================================
 
 apiVersion: apps/v1

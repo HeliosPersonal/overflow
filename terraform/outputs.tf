@@ -17,7 +17,6 @@ output "staging_config" {
     pg_databases   = local.pg_staging_dbs
     rabbitmq_host  = local.rabbitmq_host
     rabbitmq_vhost = local.rabbitmq_vhost_staging
-    typesense_url  = local.typesense_url
     keycloak_url   = local.keycloak_external_url
     otlp_endpoint  = local.otlp_http_endpoint
     ollama_url     = local.ollama_url
@@ -33,7 +32,6 @@ output "production_config" {
     pg_databases   = local.pg_production_dbs
     rabbitmq_host  = local.rabbitmq_host
     rabbitmq_vhost = local.rabbitmq_vhost_production
-    typesense_url  = local.typesense_url
     keycloak_url   = local.keycloak_external_url
     otlp_endpoint  = local.otlp_http_endpoint
   }

@@ -21,7 +21,7 @@ export default function FlipCard({hasVoted, isRevealed, revealedVote, sizeClass}
                     ${hasVoted ? 'border-success/40 bg-content1 shadow-md' : 'border-content3 bg-content1'}`}
                     style={{backfaceVisibility: 'hidden', transform: 'rotateY(180deg)'}}>
                     {hasVoted ? <CheckCircle className="h-5 w-5 text-success"/> :
-                        <span className="text-foreground-300/60 text-sm font-medium">?</span>}
+                        <span className="text-foreground-500/60 text-sm font-medium">?</span>}
                 </div>
             </motion.div>
         </div>

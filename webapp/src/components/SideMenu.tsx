@@ -1,7 +1,7 @@
 'use client';
 
-import {GraduationCap, Dices} from "@/components/animated-icons";
-import {ChevronsRight, ChevronsLeft} from "lucide-react";
+import {Dices} from "@/components/animated-icons";
+import {ChevronsRight, ChevronsLeft, MessageSquare} from "lucide-react";
 import {usePathname} from "next/navigation";
 import Link from "next/link";
 import {useMounted} from "@/lib/hooks/useMounted";
@@ -19,8 +19,8 @@ export default function SideMenu({ collapsed = false, onToggle, mobile = false }
     const activePath = useMounted() ? pathname : '';
 
     const navLinks = [
+        {key: 'chat', icon: MessageSquare, text: 'Chat', href: '/chat'},
         {key: 'poker', icon: Dices, text: 'Planning Poker', href: '/'},
-        {key: 'home', icon: GraduationCap, text: 'Questions', href: '/questions'},
     ];
 
     const isActive = (href: string) => {
@@ -43,7 +43,7 @@ export default function SideMenu({ collapsed = false, onToggle, mobile = false }
                             className={`flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg transition-colors min-w-0
                                 ${active
                                     ? 'text-primary'
-                                    : 'text-foreground-400'}`}
+                                    : 'text-foreground-500'}`}
                         >
                             <Icon size={22} className="shrink-0"/>
                             <span className="text-[10px] font-medium truncate">{text}</span>
@@ -98,7 +98,7 @@ export default function SideMenu({ collapsed = false, onToggle, mobile = false }
                     <Hint content="Expand" placement="right">
                         <button
                             onClick={onToggle}
-                            className="flex items-center justify-center rounded-xl px-3 py-2 text-foreground-400
+                            className="flex items-center justify-center rounded-xl px-3 py-2 text-foreground-500
                                 hover:text-foreground-600 hover:bg-content2 transition-colors"
                         >
                             <ChevronsRight className="h-5 w-5"/>
@@ -107,7 +107,7 @@ export default function SideMenu({ collapsed = false, onToggle, mobile = false }
                 ) : (
                     <button
                         onClick={onToggle}
-                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-foreground-400
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-foreground-500
                             hover:text-foreground-600 hover:bg-content2 transition-colors"
                     >
                         <ChevronsLeft className="h-5 w-5 shrink-0"/>

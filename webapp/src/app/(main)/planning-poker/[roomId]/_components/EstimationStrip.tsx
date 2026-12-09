@@ -64,7 +64,7 @@ export default function CompactEstimationStrip({room, hasTasks, isVoting, isReve
     const roundLabel = getRoundLabel(room, hasTasks);
 
     return (
-        <div className="rounded-xl bg-content2/80 border border-content3/60 overflow-hidden">
+        <div className="rounded-xl bg-content2/80 shadow-raise-sm overflow-hidden">
             <div className="px-3 sm:px-4 py-2 sm:py-2.5 flex items-center gap-2 sm:gap-3">
                 <div className="min-w-0 flex items-center gap-2 sm:gap-2.5 flex-1">
                     <span className="text-sm sm:text-base font-bold text-foreground-600 truncate">{roundLabel}</span>
@@ -83,7 +83,7 @@ export default function CompactEstimationStrip({room, hasTasks, isVoting, isReve
 
             {totalActive > 0 && (
                 <div className="h-1.5 bg-content4">
-                    <div className={`h-full transition-all duration-500 ${progressBarColor}`} style={{width: `${votePct}%`}}/>
+                    <div className={`h-full transition-[width] duration-500 ${progressBarColor}`} style={{width: `${votePct}%`}}/>
                 </div>
             )}
 
@@ -108,7 +108,7 @@ export default function CompactEstimationStrip({room, hasTasks, isVoting, isReve
                     </div>
                 ) : (
                     <div className="px-4 py-2.5 flex items-center min-h-[48px]">
-                        <span className="text-xs text-foreground-300 italic">
+                        <span className="text-xs text-foreground-600 italic">
                             {isVoting ? 'Results will appear here after reveal' : '\u00A0'}
                         </span>
                     </div>
@@ -129,7 +129,7 @@ function VoteProgressDots({participants, votedCount, totalActive, allVoted}: {
                          className={`w-2 h-2 rounded-full transition-colors duration-300 ${p.hasVoted ? 'bg-success' : 'bg-default-300'}`}/>
                 ))}
             </div>
-            <span className={`text-sm font-semibold tabular-nums ${allVoted ? 'text-success' : 'text-foreground-500'}`}>
+            <span className={`text-sm font-semibold tabular-nums ${allVoted ? 'text-success' : 'text-foreground-600'}`}>
                 {votedCount}/{totalActive}
             </span>
         </div>
@@ -149,7 +149,7 @@ function DistributionCard({value, count, totalVotes, isTop, voters, animationDel
                 {value}
             </div>
             <div className="flex flex-col gap-0.5">
-                <span className={`text-xs font-bold tabular-nums leading-none ${isTop ? 'text-primary' : 'text-foreground-500'}`}>
+                <span className={`text-xs font-bold tabular-nums leading-none ${isTop ? 'text-primary' : 'text-foreground-600'}`}>
                     {pct}%
                 </span>
                 {voters.length > 0 && <VoterAvatars voters={voters}/>}
@@ -171,7 +171,7 @@ function VoterAvatars({voters}: { voters: PlanningPokerParticipant[] }) {
                     </span>
                 </Hint>
             ))}
-            {overflow > 0 && <span className="text-[10px] text-foreground-400 pl-1">+{overflow}</span>}
+            {overflow > 0 && <span className="text-[10px] text-foreground-600 pl-1">+{overflow}</span>}
         </div>
     );
 }

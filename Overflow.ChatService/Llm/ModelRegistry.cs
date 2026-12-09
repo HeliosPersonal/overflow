@@ -1,0 +1,59 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Options;
+using OllamaSharp;
+using OllamaSharp.Models;
+using Overflow.ChatService.Options;
+
+namespace Overflow.ChatService.Llm;
+
+public sealed class ModelRegistry : IModelRegistry, IDisposable
+{
+    private readonly ChatModelsOptions _options;
+    private readonly HttpClient _ollamaHttp;
+    private readonly ConcurrentDictionary<string, IChatClient> _clients = new();
+
+    public ModelRegistry(IOptions<ChatModelsOptions> models, IOptions<OllamaProviderOptions> ollama)
+    {
+        _options = models.Value;
+        // Deliberately NOT from IHttpClientFactory: AddServiceDefaults() attaches the standard
+        // resilience handler (30 s total timeout) to factory clients, which would cut long streams.
+        // Timeouts are enforced per generation by GenerationRunner instead.
+        _ollamaHttp = new HttpClient
+        {
+            BaseAddress = new Uri(ollama.Value.Url),
+            Timeout = Timeout.InfiniteTimeSpan,
+        };
+    }
+
+    public string DefaultModelId => _options.Default;
+
+    public IReadOnlyList<ChatModelOptions> Models => _options.Models;
+
+    public ChatModelOptions? Find(string modelId) => _options.Models.FirstOrDefault(m => m.Id == modelId);
+
+    public IChatClient GetClient(string modelId)
+    {
+        var model = Find(modelId) ?? throw new ArgumentException($"Unknown model '{modelId}'.", nameof(modelId));
+        return _clients.GetOrAdd(model.Id, id => model.Provider switch
+        {
+            ChatProviders.Ollama => new OllamaApiClient(_ollamaHttp, id),
+            _ => throw new InvalidOperationException($"Unsupported provider '{model.Provider}'."),
+        });
+    }
+
+    public ChatOptions CreateOptions(string modelId, int maxOutputTokens)
+    {
+        var options = new ChatOptions { ModelId = modelId, MaxOutputTokens = maxOutputTokens };
+        // Reasoning models (qwen3.x) otherwise spend the whole budget "thinking" and return empty content.
+        options.AddOllamaOption(OllamaOption.Think, false);
+        // Ollama defaults to a small context (2-4k) regardless of the model; make the configured window real.
+        if (Find(modelId) is { } model)
+        {
+            options.AddOllamaOption(OllamaOption.NumCtx, model.ContextWindow);
+        }
+        return options;
+    }
+
+    public void Dispose() => _ollamaHttp.Dispose();
+}

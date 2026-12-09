@@ -65,7 +65,7 @@ export default function VerifyEmailPage() {
 
                         {status === 'success' && (
                             <>
-                                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-100">
+                                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-soft">
                                     <svg
                                         className="h-6 w-6 text-success"
                                         fill="none"
@@ -92,7 +92,7 @@ export default function VerifyEmailPage() {
 
                         {status === 'error' && (
                             <>
-                                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-danger-100">
+                                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-danger-soft">
                                     <svg
                                         className="h-6 w-6 text-danger"
                                         fill="none"

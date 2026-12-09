@@ -1,6 +1,7 @@
 'use client';
 
 import type {ComponentProps} from 'react';
+import clsx from 'clsx';
 import {FieldError, Label, ListBox, Select} from '@heroui/react';
 
 type SelectValue = ComponentProps<typeof Select>['value'];
@@ -17,6 +18,8 @@ type Common = {
     isInvalid?: boolean;
     errorMessage?: string;
     onBlur?: () => void;
+    /** Set when the field sits directly on the page canvas (not inside a card): lifts the fill. */
+    onCanvas?: boolean;
 };
 
 type Single = Common & {
@@ -35,13 +38,13 @@ export type SelectFieldProps = Single | Multiple;
 
 /** Labelled HeroUI v3 Select (trigger + popover + list box) driven by a flat `options` array. */
 export function SelectField(props: SelectFieldProps) {
-    const {options, label, placeholder, className, isInvalid, errorMessage, onBlur} = props;
+    const {options, label, placeholder, className, isInvalid, errorMessage, onBlur, onCanvas} = props;
     const isMultiple = props.selectionMode === 'multiple';
 
     return (
         <Select
             fullWidth
-            className={className}
+            className={clsx(className, onCanvas && 'field-on-canvas')}
             aria-label={props['aria-label']}
             placeholder={placeholder}
             selectionMode={isMultiple ? 'multiple' : 'single'}

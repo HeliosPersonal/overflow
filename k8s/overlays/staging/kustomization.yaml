@@ -19,7 +19,6 @@
 # Connected Infrastructure (infra-production namespace — single shared instance):
 # - PostgreSQL: postgres.infra-production.svc.cluster.local:5432  (dbs: staging_*)
 # - RabbitMQ:   rabbitmq.infra-production.svc.cluster.local:5672  (vhost: overflow-staging)
-# - Typesense:  typesense.infra-production.svc.cluster.local:8108
 #
 # Shared Infrastructure (infra-production namespace):
 # - Keycloak: keycloak.infra-production.svc.cluster.local:8080 (single instance)
@@ -38,14 +37,11 @@ namespace: apps-staging
 # Each base contains: kustomization.yaml, deployment.yaml, service.yaml
 resources:
   - ../../base/infisical         # Shared secret for Infisical credentials
-  - ../../base/question-svc      # Question/Answer/Tag management API
-  - ../../base/search-svc        # Full-text search via Typesense
-  - ../../base/profile-svc       # User profiles and reputation
+  - ../../base/profile-svc       # User profiles
   - ../../base/stats-svc         # Statistics aggregation service
-  - ../../base/vote-svc          # Voting system for Q&A
+  - ../../base/chat-svc          # LLM chat topics (SSE)
   - ../../base/estimation-svc    # Planning Poker estimation rooms
   - ../../base/notification-svc  # Notification dispatch (email, Telegram, etc.)
-  - ../../base/data-seeder-svc   # AI answer generation (event-driven via RabbitMQ)
   - ../../base/overflow-webapp   # Next.js frontend application
   - ingress.yaml                 # Staging-specific ingress rules
 
@@ -56,26 +52,17 @@ resources:
 # Format: ghcr.io/{owner}/{image}:{commit-sha}
 # This ensures every deployment uses the exact version that was built and tested
 images:
-  - name: ghcr.io/placeholder/overflow-question
-    newName: ghcr.io/GITHUB_USERNAME/overflow-question
-    newTag: SHA_REPLACED_BY_CICD
-  - name: ghcr.io/placeholder/overflow-search
-    newName: ghcr.io/GITHUB_USERNAME/overflow-search
-    newTag: SHA_REPLACED_BY_CICD
   - name: ghcr.io/placeholder/overflow-profile
     newName: ghcr.io/GITHUB_USERNAME/overflow-profile
     newTag: SHA_REPLACED_BY_CICD
   - name: ghcr.io/placeholder/overflow-stats
     newName: ghcr.io/GITHUB_USERNAME/overflow-stats
     newTag: SHA_REPLACED_BY_CICD
-  - name: ghcr.io/placeholder/overflow-vote
-    newName: ghcr.io/GITHUB_USERNAME/overflow-vote
+  - name: ghcr.io/placeholder/overflow-chat
+    newName: ghcr.io/GITHUB_USERNAME/overflow-chat
     newTag: SHA_REPLACED_BY_CICD
   - name: ghcr.io/placeholder/overflow-webapp
     newName: ghcr.io/GITHUB_USERNAME/overflow-webapp
-    newTag: SHA_REPLACED_BY_CICD
-  - name: ghcr.io/placeholder/overflow-data-seeder
-    newName: ghcr.io/GITHUB_USERNAME/overflow-data-seeder
     newTag: SHA_REPLACED_BY_CICD
   - name: ghcr.io/placeholder/overflow-estimation
     newName: ghcr.io/GITHUB_USERNAME/overflow-estimation
@@ -110,23 +97,17 @@ labels:
 # ====================================================================================
 # Staging uses 1 replica per service (2 for estimation-svc and webapp for HA testing)
 replicas:
-  - name: question-svc
-    count: 1
-  - name: search-svc
-    count: 1
   - name: profile-svc
     count: 1
   - name: stats-svc
     count: 1
-  - name: vote-svc
+  - name: chat-svc
     count: 1
   - name: estimation-svc
     count: 1
   - name: notification-svc
     count: 1
   - name: overflow-webapp
-    count: 1
-  - name: data-seeder-svc
     count: 1
 
 # ====================================================================================

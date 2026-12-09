@@ -1,0 +1,92 @@
+using Overflow.Contracts;
+using Overflow.StatsService.Models;
+using Overflow.StatsService.Tests.Infrastructure;
+
+namespace Overflow.StatsService.Tests.Integration;
+
+[Collection(MartenCollection.Name)]
+public class ChatStatsProjectionTests(MartenFixture fx)
+{
+    private async Task Append(string stream, object evt)
+    {
+        await using var s = fx.Store.LightweightSession();
+        s.Events.Append(stream, evt);
+        await s.SaveChangesAsync();
+    }
+
+    [DockerFact]
+    public async Task Completed_UpdatesUserModelGlobalAndDau()
+    {
+        var user = $"u-{Guid.NewGuid():N}";
+        var model = $"m-{Guid.NewGuid():N}";
+        var at = new DateTime(2031, 3, 1, 10, 0, 0, DateTimeKind.Utc);
+        var day = new DateOnly(2031, 3, 1);
+
+        await Append(user, TestEvents.Completed(user, model, prompt: 10, completion: 20, latencyMs: 1_200, at: at));
+        await Append(user, TestEvents.Completed(user, model, prompt: 1, completion: 2, latencyMs: 100, at: at));
+
+        await using var q = fx.Store.QuerySession();
+        var u = await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day));
+        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day));
+        var g = await q.LoadAsync<GlobalDailyStats>(ChatStatsIds.GlobalDaily(day));
+        var dau = await q.LoadAsync<DailyActiveUser>(ChatStatsIds.ActiveUser(user, day));
+
+        Assert.NotNull(u);
+        Assert.Equal(2, u.Messages);
+        Assert.Equal(11, u.PromptTokens);
+        Assert.Equal(2, u.ByModel[model]);
+        Assert.NotNull(m);
+        Assert.Equal(2, m.Completed);
+        Assert.Equal(2, m.LatencyBuckets.Sum());
+        Assert.NotNull(g);
+        Assert.Equal(2, g.Messages);
+        Assert.NotNull(dau);
+        Assert.Equal(user, dau.UserId);
+    }
+
+    [DockerFact]
+    public async Task TopicCreated_UpdatesUserAndGlobal()
+    {
+        var user = $"u-{Guid.NewGuid():N}";
+        var at = new DateTime(2031, 3, 2, 8, 0, 0, DateTimeKind.Utc);
+        var day = new DateOnly(2031, 3, 2);
+
+        await Append(user, TestEvents.TopicCreated(user, at: at));
+
+        await using var q = fx.Store.QuerySession();
+        Assert.Equal(1, (await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day)))!.TopicsCreated);
+        Assert.Equal(1, (await q.LoadAsync<GlobalDailyStats>(ChatStatsIds.GlobalDaily(day)))!.TopicsCreated);
+    }
+
+    [DockerFact]
+    public async Task Rated_AppliesMinusPreviousPlusCurrent_OnRatingDay()
+    {
+        var user = $"u-{Guid.NewGuid():N}";
+        var model = $"m-{Guid.NewGuid():N}";
+        var at = new DateTime(2031, 3, 3, 8, 0, 0, DateTimeKind.Utc);
+        var day = new DateOnly(2031, 3, 3);
+
+        await Append(user, TestEvents.Rated(null, ChatRating.Up, user, model, at));
+        await Append(user, TestEvents.Rated(ChatRating.Up, ChatRating.Down, user, model, at));
+
+        await using var q = fx.Store.QuerySession();
+        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day));
+        Assert.NotNull(m);
+        Assert.Equal(0, m.Up);
+        Assert.Equal(1, m.Down);
+    }
+
+    [DockerFact]
+    public async Task Rated_WithEmptyModelId_IsStoredAsUnknown()
+    {
+        var at = new DateTime(2031, 3, 4, 8, 0, 0, DateTimeKind.Utc);
+
+        await Append($"u-{Guid.NewGuid():N}", TestEvents.Rated(null, ChatRating.Up, model: "", at: at));
+
+        await using var q = fx.Store.QuerySession();
+        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily("unknown", new DateOnly(2031, 3, 4)));
+        Assert.NotNull(m);
+        Assert.Equal("unknown", m.ModelId);
+        Assert.Equal(1, m.Up);
+    }
+}

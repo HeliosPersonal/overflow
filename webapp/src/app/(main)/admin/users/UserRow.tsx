@@ -2,7 +2,6 @@
 
 import type {UseFormReturn} from "react-hook-form";
 import type {Profile} from "@/lib/types";
-import {Chip} from '@heroui/react';
 import {useRouter} from "next/navigation";
 import DiceBearAvatar from "@/components/DiceBearAvatar";
 import AvatarPicker from "@/components/AvatarPicker";
@@ -36,7 +35,7 @@ export default function UserRow({
     const submit = editForm.handleSubmit(formData => onSubmitEdit(formData, profile.userId));
 
     return (
-        <tr className="hover:bg-default-50 transition-colors">
+        <tr className="hover:bg-content3 transition-colors">
             <td className="px-4 py-3">
                 <Checkbox
                     isSelected={isSelected}
@@ -56,7 +55,7 @@ export default function UserRow({
                                 <AvatarImage
                                     src={avatarSrc}
                                     alt="Avatar"
-                                    className="h-8 w-8 rounded-full border-2 border-primary/40 group-hover:border-primary transition-all"
+                                    className="h-8 w-8 rounded-full border-2 border-primary/40 group-hover:border-primary transition-colors"
                                 />
                                 <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity text-white text-[8px] font-medium">
                                     Edit
@@ -74,9 +73,10 @@ export default function UserRow({
                 )}
             </td>
             {isEditing ? (
-                <td colSpan={4} className="px-4 py-3">
+                <td colSpan={3} className="px-4 py-3">
                     <form id={`edit-${profile.userId}`} onSubmit={submit} className="flex gap-3 items-start">
                         <TextInput
+                            onCanvas
                             {...editForm.register('displayName')}
                             label="Name"
                             className="w-48"
@@ -84,6 +84,7 @@ export default function UserRow({
                             errorMessage={errors.displayName?.message}
                         />
                         <TextAreaField
+                            onCanvas
                             {...editForm.register('description')}
                             label="Description"
                             className="flex-1"
@@ -108,9 +109,6 @@ export default function UserRow({
                     </td>
                     <td className="px-4 py-3 text-default-500 line-clamp-1 max-w-xs">
                         {profile.description || '—'}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                        <Chip size="sm" variant="soft">{profile.reputation}</Chip>
                     </td>
                 </>
             )}

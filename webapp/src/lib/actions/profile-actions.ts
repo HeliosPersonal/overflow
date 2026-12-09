@@ -1,19 +1,13 @@
 'use server';
 
 import {fetchClient} from "@/lib/fetchClient";
-import {FetchResponse, Profile, ThemePreference, TopUser, TopUserWithProfile} from "@/lib/types";
+import {Profile, ThemePreference} from "@/lib/types";
 import {revalidatePath} from "next/cache";
 import {EditProfileSchema} from "@/lib/schemas/editProfileSchema";
 import {auth} from "@/auth";
-import {fetchProfileMap} from "@/lib/profiles";
 import { createLogger } from "@/lib/logger";
 
 const logger = createLogger('profile-actions');
-
-export async function getUserProfiles(sortBy?: string) {
-    const effectiveSort = sortBy ?? 'reputation';
-    return fetchClient<Profile[]>(`/profiles?sortBy=${effectiveSort}`, 'GET');
-}
 
 export async function getProfileById(id: string) {
     return fetchClient<Profile>(`/profiles/${id}`, 'GET');
@@ -26,7 +20,6 @@ export async function editProfile(id: string, profile: EditProfileSchema) {
     // Revalidate broadly so all pages (including TopNav which fetches /profiles/me) pick up changes.
     revalidatePath(`/profiles/${id}`);
     revalidatePath('/profiles');
-    revalidatePath('/questions');
     revalidatePath('/planning-poker');
     revalidatePath('/', 'layout');
 
@@ -65,22 +58,4 @@ export async function updateThemePreference(themePreference: ThemePreference) {
 export async function getMyThemePreference(): Promise<ThemePreference | null> {
     const {data} = await fetchClient<Profile>('/profiles/me', 'GET');
     return data?.themePreference ?? null;
-}
-
-export async function getTopUsers(): Promise<FetchResponse<TopUserWithProfile[]>> {
-    const {data: users, error} = await fetchClient<TopUser[]>('/stats/top-users', 'GET');
-    if (error) return {data: null, error: {message: 'Problem getting users', status: 500}};
-    
-    if (!Array.isArray(users) || users.length === 0) return {data: []};
-
-    let profileMap: Map<string, Profile>;
-    try {
-        profileMap = await fetchProfileMap(users.map(u => u.userId));
-    } catch {
-        return {data: null, error: {message: 'Problem getting profiles', status: 500}};
-    }
-    
-    return {
-        data: users.map(u => ({...u, profile: profileMap.get(u.userId)})),
-    };
 }

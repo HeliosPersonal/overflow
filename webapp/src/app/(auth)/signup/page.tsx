@@ -1,5 +1,6 @@
 ﻿'use client';
 
+import {safeCallbackUrl} from '@/lib/safe-callback';
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -18,7 +19,7 @@ const log = createClientLogger('SignupPage');
 export default function SignupPage() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const callbackUrl = searchParams.get('callbackUrl') || '/';
+    const callbackUrl = safeCallbackUrl(searchParams.get('callbackUrl'));
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
@@ -82,7 +83,7 @@ export default function SignupPage() {
 
                     <Card className="w-full">
                         <Card.Content className="px-6 py-8 text-center">
-                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-100">
+                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success-soft">
                             <svg
                                 className="h-6 w-6 text-success"
                                 fill="none"
@@ -125,13 +126,13 @@ export default function SignupPage() {
                     <Card.Header className="flex flex-col gap-1 px-6 pt-6">
                         <h2>Create an account</h2>
                         <p className="text-sm text-default-500">
-                            Join our community and start asking questions
+                            Create an account to start chatting
                         </p>
                     </Card.Header>
                     <Card.Content className="px-6 pb-6">
                     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4">
                         {error && (
-                            <div className="rounded-lg bg-danger-50 p-3 text-sm text-danger">
+                            <div className="rounded-lg bg-danger-soft p-3 text-sm text-danger">
                                 {error}
                             </div>
                         )}

@@ -53,7 +53,7 @@ export default function ParticipantSeat({participant: p, ox, oy, nx, ny, deg, in
                 <div className="relative w-full h-full">
                     <DiceBearAvatar userId={p.participantId} avatarJson={p.avatarUrl} name={p.displayName}
                         className="w-full h-full" size="sm"
-                        borderClass={`transition-all duration-300 ${isViewer ? 'border-2 border-primary/60' : 'border border-content3/60'}`}/>
+                        borderClass={`transition-[border-color,border-width,box-shadow] duration-300 ${isViewer ? 'border-2 border-primary/60' : 'border border-content3/60'}`}/>
                     {p.isModerator && (
                         <div className="absolute -top-1 -right-1 bg-warning rounded-full p-[2px] shadow-sm">
                             <Crown className="h-2.5 w-2.5 text-white"/>
@@ -71,7 +71,7 @@ export default function ParticipantSeat({participant: p, ox, oy, nx, ny, deg, in
                         x: nameOx - nameLabelWidth / 2, y: nameOy, pointerEvents: 'auto'}}
                     initial={{opacity: 0}} animate={{opacity: 1}} transition={{delay: index * 0.04 + 0.1}}>
                     <span className={`block text-[11px] leading-tight font-medium truncate ${textAlign}
-                        ${isViewer ? 'text-primary' : 'text-foreground-500'}`}>
+                        ${isViewer ? 'text-primary' : 'text-foreground-600'}`}>
                         {p.displayName}
                     </span>
                 </motion.div>

@@ -20,6 +20,3 @@ kubeconfig_path = "~/.kube/config"
 
 # RabbitMQ admin password — must match the value set in infrastructure-helios
 # rabbit_password = "your-rabbitmq-admin-password"
-
-# Typesense API key — must match the value set in infrastructure-helios
-# typesense_api_key = "your-typesense-api-key"

@@ -7,7 +7,7 @@ import {darkTheme, lightTheme} from "./colors";
  *   every HeroUI component picks up the Overflow palette.
  * - Numbered-scale aliases (`--primary-500`, `--foreground-400`, `--content2`,
  *   `--default-200`, …) that globals.css exposes to Tailwind as `bg-primary`,
- *   `text-foreground-400`, `bg-content2`, … (see the `@theme inline` block).
+ *   `text-foreground-600`, `bg-content2`, … (see the `@theme inline` block).
  *
  * Rendered once in the root layout as an unlayered <style>, so it overrides the
  * HeroUI defaults that live in `@layer theme`.
@@ -31,14 +31,14 @@ function themeVars(t: Theme): string {
         // ── HeroUI v3 variables ──
         `--background:${t.background}`,
         `--foreground:${fg.DEFAULT}`,
-        `--surface:${t.content1.DEFAULT}`,
-        `--surface-foreground:${t.content1.foreground}`,
-        `--surface-secondary:${t.content2.DEFAULT}`,
-        `--surface-secondary-foreground:${t.content2.foreground}`,
-        `--surface-tertiary:${t.content3.DEFAULT}`,
-        `--surface-tertiary-foreground:${t.content3.foreground}`,
-        `--overlay:${t.content1.DEFAULT}`,
-        `--overlay-foreground:${t.content1.foreground}`,
+        `--surface:${t.surface.DEFAULT}`,
+        `--surface-foreground:${t.surface.foreground}`,
+        `--surface-secondary:${t.surfaceSecondary.DEFAULT}`,
+        `--surface-secondary-foreground:${t.surfaceSecondary.foreground}`,
+        `--surface-tertiary:${t.surfaceTertiary.DEFAULT}`,
+        `--surface-tertiary-foreground:${t.surfaceTertiary.foreground}`,
+        `--overlay:${t.surface.DEFAULT}`,
+        `--overlay-foreground:${t.surface.foreground}`,
         `--muted:${fg["500"]}`,
         `--accent:${t.primary.DEFAULT}`,
         `--accent-foreground:${t.primary.foreground}`,
@@ -50,8 +50,9 @@ function themeVars(t: Theme): string {
         `--warning-foreground:${t.warning.foreground}`,
         `--danger:${t.danger.DEFAULT}`,
         `--danger-foreground:${t.danger.foreground}`,
-        `--field-background:${(t.default as unknown as Scale)["100"]}`,
+        `--field-background:${t.content3.DEFAULT}`,
         `--field-foreground:${fg.DEFAULT}`,
+        `--field-placeholder:${fg["600"]}`,
         `--border:${t.divider}`,
         `--separator:${t.divider}`,
         `--focus:${t.focus}`,
@@ -75,4 +76,8 @@ function themeVars(t: Theme): string {
 
 export const themeCss =
     `:root,.light{${themeVars(lightTheme)}}` +
-    `.dark{${themeVars(darkTheme)}}`;
+    `.dark{${themeVars(darkTheme)}}` +
+    // Inputs placed directly on the page canvas: content3 would be too close to the canvas in
+    // light mode, so lift them to the card tone (STYLE.md §7.8). Keep the dark rule last.
+    `:root .field-on-canvas,.light .field-on-canvas{--field-background:${lightTheme.content2.DEFAULT}}` +
+    `.dark .field-on-canvas{--field-background:${darkTheme.content2.DEFAULT}}`;

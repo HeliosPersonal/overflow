@@ -7,7 +7,7 @@ Related: [README](../README.md) · [Infrastructure](./INFRASTRUCTURE.md) · [Net
 Prerequisites: .NET 11 SDK, Node.js 22+, Docker Desktop.
 
 ```bash
-# 1. Backend (Postgres, RabbitMQ, Redis, Typesense, Keycloak, all services, gateway on :8001)
+# 1. Backend (Postgres, RabbitMQ, Redis, Ollama, Keycloak, all services, gateway on :8001)
 cd Overflow.AppHost && dotnet run
 
 # 2. Frontend
@@ -24,7 +24,7 @@ To run the webapp against the **staging** Keycloak instead, see [KEYCLOAK_SETUP.
 
 ## Kubernetes Deployment
 
-Shared infrastructure (Postgres, RabbitMQ, Typesense, Keycloak, Ollama, NGINX Ingress, Grafana Alloy, Cloudflare DDNS) lives in the separate `infrastructure-helios` repository. Deploy it first.
+Shared infrastructure (Postgres, RabbitMQ, Keycloak, Ollama, NGINX Ingress, Grafana Alloy, Cloudflare DDNS) lives in the separate `infrastructure-helios` repository. Deploy it first.
 
 ### 1. Shared infrastructure (infrastructure-helios)
 
@@ -44,7 +44,7 @@ Creates per-environment databases, RabbitMQ vhosts, and the `overflow-infra-conf
 cd terraform
 terraform init
 cp terraform.tfvars.example terraform.secret.tfvars
-# Fill in pg_password, rabbit_password, typesense_api_key
+# Fill in pg_password, rabbit_password
 terraform apply -var-file="terraform.secret.tfvars"
 ```
 
@@ -56,7 +56,7 @@ The CI pipeline needs these GitHub Actions secrets, which Infisical syncs automa
 
 - `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET`, `INFISICAL_PROJECT_ID`
 - `ARM_CLIENT_ID`, `ARM_CLIENT_SECRET`, `ARM_TENANT_ID`, `ARM_SUBSCRIPTION_ID`
-- `PG_PASSWORD`, `RABBIT_PASSWORD`, `TYPESENSE_API_KEY`
+- `PG_PASSWORD`, `RABBIT_PASSWORD`
 
 ### 4. Keycloak
 
@@ -82,7 +82,7 @@ cd webapp && npm run dev
 
 # Kubernetes
 kubectl get pods -n apps-staging
-kubectl logs -n apps-staging -l app=question-svc -f
-kubectl rollout restart deployment/question-svc -n apps-staging
-kubectl port-forward svc/question-svc 8080:8080 -n apps-staging
+kubectl logs -n apps-staging -l app=chat-svc -f
+kubectl rollout restart deployment/chat-svc -n apps-staging
+kubectl port-forward svc/chat-svc 8080:8080 -n apps-staging
 ```

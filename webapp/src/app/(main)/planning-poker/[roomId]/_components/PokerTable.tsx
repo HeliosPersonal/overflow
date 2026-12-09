@@ -39,7 +39,7 @@ export function PokerTableScene({participants, viewerParticipantId, isVoting, is
     if (participants.length === 0) {
         return (
             <div className="flex flex-col items-center py-6">
-                <p className="text-sm text-foreground-400">No active voters yet</p>
+                <p className="text-sm text-foreground-600">No active voters yet</p>
             </div>
         );
     }

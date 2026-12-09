@@ -21,20 +21,19 @@
 |------------|--------------|----------------------------------------------|
 | PostgreSQL | 5432         | All service databases                        |
 | RabbitMQ   | 5672 / 15672 | Message broker + management UI               |
-| Typesense  | 8108         | Search engine                                |
+| Redis      | auto         | Rate limits, generation locks, pub/sub       |
+| Ollama     | 11434        | Local LLM runtime (pull the chat model once) |
 | Keycloak   | 6001         | Identity provider |
 
 ### Services
 
 | Service           | Port | Dependencies                   |
 |-------------------|------|--------------------------------|
-| QuestionService   | auto | PostgreSQL, RabbitMQ, Keycloak |
-| SearchService     | auto | Typesense, RabbitMQ            |
-| ProfileService    | auto | PostgreSQL, RabbitMQ, Keycloak |
-| StatsService      | auto | PostgreSQL, RabbitMQ           |
-| VoteService       | auto | PostgreSQL, RabbitMQ, Keycloak |
-| EstimationService | auto | PostgreSQL, Keycloak           |
-| DataSeederService | auto | RabbitMQ, Keycloak, Ollama     |
+| ChatService (`chat-svc`)               | auto | PostgreSQL, RabbitMQ, Redis, Keycloak, Ollama |
+| ProfileService (`profile-svc`)         | auto | PostgreSQL, RabbitMQ, Keycloak                |
+| StatsService (`stat-svc`)              | auto | PostgreSQL, RabbitMQ, Redis, Keycloak         |
+| EstimationService (`estimation-svc`)   | auto | PostgreSQL, Redis, Keycloak, ProfileService   |
+| NotificationService (`notification-svc`) | auto | RabbitMQ, Keycloak                          |
 
 ### Gateway
 
@@ -42,12 +41,11 @@ YARP reverse proxy on port **8001** routes requests to services:
 
 | Path                      | Service           |
 |---------------------------|-------------------|
-| `/questions/*`, `/tags/*` | QuestionService   |
-| `/search/*`               | SearchService     |
+| `/chats/*`                | ChatService       |
 | `/profiles/*`             | ProfileService    |
 | `/stats/*`                | StatsService      |
-| `/votes/*`                | VoteService       |
 | `/estimation/*`           | EstimationService |
+| `/notifications/*`        | NotificationService |
 
 ---
 
@@ -79,20 +77,9 @@ Import `docs/keycloak/overflow-local-realm.json` manually (see docs/KEYCLOAK_SET
 |-------------------------------|-----------------------------|-------------|
 | `admin@overflow.local`        | `admin`                     | `admin`     |
 | `user@overflow.local`         | `user`                      | member      |
-| `ai-assistant@overflow.local` | `AiAssistant@overflow2024!` | member (AI) |
+| `ai-assistant@overflow.local` | `AiAssistant@overflow2024!` | member (leftover seed user, unused) |
 
 See [Keycloak Setup](../docs/KEYCLOAK_SETUP.md#local-development-setup) for details.
-
----
-
-## Possible Improvements
-
-- **Add a DataSeeder toggle** — The DataSeederService requires an external Ollama instance, which not all developers
-  have running locally. Adding a configuration flag (e.g., `--no-seeder`) or an environment variable to skip launching
-  it would speed up Aspire startup for frontend-focused development.
-- **Add seed data fixtures for offline development** — Provide a SQL seed script or EF Core data seeding that populates
-  a minimal set of questions, answers, and tags without requiring the LLM-powered AI answer service. This would make
-  local development fully self-contained with no external dependencies.
 
 ---
 

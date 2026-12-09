@@ -13,9 +13,9 @@ namespace Overflow.ProfileService.Controllers;
 public class ProfilesController(ISender sender) : ControllerBase
 {
     [HttpGet]
-    public async Task<ActionResult<List<ProfileDto>>> GetProfiles(string? sortBy)
+    public async Task<ActionResult<List<ProfileDto>>> GetProfiles()
     {
-        var profiles = await sender.Send(new GetProfilesQuery(sortBy));
+        var profiles = await sender.Send(new GetProfilesQuery());
         return Ok(profiles);
     }
 

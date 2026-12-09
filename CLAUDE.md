@@ -1,6 +1,6 @@
 # Overflow
 
-Stack Overflow–inspired Q&A platform, intentionally over-engineered as .NET microservices + a Next.js webapp.
+Private, ChatGPT-like LLM chat (Ollama-backed) plus Planning Poker, intentionally over-engineered as .NET microservices + a Next.js webapp. It was a Stack Overflow–style Q&A platform until the chat rework removed it (see `docs/superpowers/specs/2026-12-09-chat-rework-design.md`).
 
 ## Architecture
 
@@ -8,59 +8,64 @@ Stack Overflow–inspired Q&A platform, intentionally over-engineered as .NET mi
 
 | Route | Service | Storage / notes |
 |---|---|---|
-| `/questions/*`, `/tags/*` | QuestionService | EF Core + Postgres, durable outbox |
-| `/search/*` | SearchService | Typesense (no auth) |
-| `/profiles/*` | ProfileService | EF Core + Postgres; **source of truth for displayName + reputation** |
-| `/stats/*` | StatsService | Marten event-sourcing (no auth) |
-| `/votes/*` | VoteService | EF Core + Postgres |
+| `/chats/*` | ChatService | EF Core + Postgres, Wolverine durable outbox, Redis (rate limits, generation lock), Microsoft.Extensions.AI → Ollama; SSE streaming; **full accounts only** (anonymous-email guests get 403) |
+| `/profiles/*` | ProfileService | EF Core + Postgres; **source of truth for displayName + avatar** |
+| `/stats/*` | StatsService | Marten event-sourcing (chat usage statistics); `/stats/chat/public` anonymous, `/stats/me` authenticated, `/stats/admin/*` admin role |
 | `/estimation/*` | EstimationService | EF Core + Postgres + Redis + WebSockets; **no Wolverine/RabbitMQ** |
-| `/notifications/*` | NotificationService | RabbitMQ + FluentEmail.Mailgun |
+| `/notifications/*` | NotificationService | RabbitMQ + FluentEmail.Mailgun (password reset, verify email, welcome) |
 
-Inter-service messaging: RabbitMQ via **Wolverine** (durable outbox). Contracts are plain `record` types in `Overflow.Contracts`. Shared libs: `Overflow.Common` (secrets, auth, Wolverine/RabbitMQ, migrations), `Overflow.ServiceDefaults` (OTel, health, discovery).
+Inter-service messaging: RabbitMQ via **Wolverine**. Contracts are plain `record` types in `Overflow.Contracts` (`ChatTopicCreated`, `ChatTopicDeleted`, `ChatMessageCompleted`, `ChatMessageRated`, `UserDeleted`, `SendNotification`, `AdminUserUpdated`). Shared libs: `Overflow.Common` (secrets, auth, Wolverine/RabbitMQ, migrations), `Overflow.ServiceDefaults` (OTel, health, discovery).
 
 ## Local dev
 
 ```bash
-cd Overflow.AppHost && dotnet run   # all backend (Postgres, RabbitMQ, Typesense, Keycloak, YARP)
+cd Overflow.AppHost && dotnet run   # all backend (Postgres, RabbitMQ, Redis, Ollama, Keycloak, YARP)
 cd webapp && npm install && npm run dev   # frontend
 ```
 Aspire dashboard `:18888`, app `:3000`. `webapp/.env.development` is committed and works out of the box — don't edit it for normal dev.
+AppHost starts an `ollama` container but does not pull models. Chat needs the default model (`ChatModels:Default`, `qwen3.5:4b`) pulled into it once, e.g. `docker exec <ollama-container> ollama pull qwen3.5:4b`.
 
 ## Hard rules
 
 - Package versions live in `Directory.Packages.props` only — never put `Version=` in a `.csproj`.
-- Never hardcode hex colors in the webapp — use semantic tokens (see Styling).
-- User-generated HTML (question/answer bodies) must pass through `HtmlSanitizer` before persisting.
+- Never hardcode hex colors in the webapp — use semantic tokens (see Styling). `npm run lint:design` (CI) enforces the surface and border rules.
+- Chat message content (user and assistant) is **Markdown, not HTML**: render it with `react-markdown` **without** `rehype-raw`, never via `dangerouslySetInnerHTML`. If user-authored HTML is ever reintroduced it must be sanitized server-side (`HtmlSanitizer`) before persisting.
 - Don't modify `webapp/.env.development`.
 
 ## Backend (services + CQRS)
 
-- Every `Program.cs` starts with `AddEnvVariablesAndConfigureSecrets()` + `AddServiceDefaults()`; auth services also call `ConfigureKeycloakFromSettings()` + `AddKeyCloakAuthentication()` (Question, Profile, Vote, Estimation, Notification). Search/Stats skip auth.
+- Every `Program.cs` starts with `AddEnvVariablesAndConfigureSecrets()` + `AddServiceDefaults()`, and every service also calls `ConfigureKeycloakFromSettings()` + `AddKeyCloakAuthentication()` (Chat, Profile, Stats, Estimation, Notification).
+- **Authorization is per endpoint, not global.** There is no default-deny fallback policy: an action without `[Authorize]` is public. Public today: `GET /profiles`, `GET /profiles/{id}`, `GET /estimation/decks`, and `GET /stats/chat/public` (explicit `[AllowAnonymous]`). Every new endpoint that needs a user must carry `[Authorize]` (or a policy). ChatService controllers use the `ChatPolicies.FullAccount` policy (authenticated and not an anonymous-email guest).
 - **CQRS via [CommandFlow](https://www.nuget.org/packages/CommandFlow)**: register with `AddCommandFlow(typeof(Program).Assembly)`. Handlers in `Features/<Entity>/Commands/` and `Features/<Entity>/Queries/`; commands/queries are `record`s implementing `ICommand<T>`/`IQuery<T>`. Controllers only delegate to `ISender`. Business failures use `CSharpFunctionalExtensions.Result<T>` (no exceptions).
-- **Wolverine** uses `UseConventionalRouting()` — `bus.PublishAsync(...)` auto-routes, no registration. Explicit `PublishMessage<>().UseDurableOutbox()` only for the QuestionService outbox. Handlers (any class with `Handle`/`HandleAsync`) live in `<Service>/MessageHandlers/`, auto-discovered.
-- Pagination: `PaginationResult<T>`/`PaginationRequest` from `Overflow.Common`, max page size 50.
-- **Adding a service**: wire the two `Program.cs` calls above, register it in `Overflow.AppHost/AppHost.cs` (`.WithReference(...)` + YARP route), reference the 3 shared libs.
+- **ChatService**: topics and messages in `Features/Topics` and `Features/Messages`. Streaming lives in `Features/Messages/Generation/GenerationRunner` (SSE via `Http/SseResults`); it persists and publishes `ChatMessageCompleted` through `WolverineTransactionalPublisher` (durable outbox, `UseDurableOutboxOnAllSendingEndpoints`) in one transaction. `Llm/` holds the model registry (`ChatModels` / `ChatProviders` config; Ollama runs with `Think=false`), context trimming and the title prompt. One active generation per user (Redis lock) plus per-minute and per-day message quotas.
+- **Wolverine** uses `UseConventionalRouting()`: `bus.PublishAsync(...)` auto-routes, no registration. Listener queues are named `{MessageFullName}.{ApplicationName}`. Handlers (any class with `Handle`/`HandleAsync`) live in `<Service>/MessageHandlers/` and are auto-discovered.
+- Pagination: `PaginationResult<T>`/`PaginationRequest` from `Overflow.Common`; page size defaults to 5 and is capped at 50. ChatService topic lists use cursor pagination.
+- **Adding a service**: wire the two `Program.cs` calls above, register it in `Overflow.AppHost/AppHost.cs` (`.WithReference(...)` + YARP route), reference the 3 shared libs, and add the k8s base dir, overlay entries, ingress rule and CI image-matrix entry.
 - **EF migrations**: `dotnet ef migrations add <Name> --project Overflow.<Service> --context <Service>DbContext` (from repo root). They auto-run at startup via `app.MigrateDbContextAsync<...>()`.
-- **Event flows + admin panel** (fire-and-forget: admin endpoints publish to RabbitMQ, return 202; per-service `UserDeletedHandler`s do cleanup): see `Overflow.Contracts/` and each service's `MessageHandlers/`.
+- **Event flows + admin panel**: admin delete endpoints in ProfileService publish `UserDeleted` to RabbitMQ (fire-and-forget); the `UserDeletedHandler`s in ProfileService, ChatService and StatsService do the cleanup. See `Overflow.Contracts/` and each service's `MessageHandlers/`.
 
 ## Webapp (Next.js 16, App Router)
 
-React 19, TypeScript, Tailwind 4, HeroUI, react-hook-form + zod, zustand, TipTap, next-auth v5.
+React 19, TypeScript, Tailwind 4, HeroUI, react-hook-form + zod, zustand, react-markdown (+ rehype-highlight, remark-gfm), Recharts, next-auth v5, Vitest.
 
-- **Server Actions** (`src/lib/actions/`, one file per domain) are the primary data layer; all backend calls go through **`fetchClient<T>()`** — prepends `API_URL`, attaches the session JWT, returns `{data, error}` (never throws), calls `notFound()` on 404.
-- **Profile enrichment**: questions/answers store only user IDs; resolve names at render via `fetchProfileMap()` (`src/lib/profiles.ts`).
-- Zod schemas in `src/lib/schemas/` (form validation + `z.infer` types). Zustand stores + hooks in `src/lib/hooks/`. WebSocket (planning poker) is read-only push via `useRoomWebSocket.ts`; mutations go through server actions.
-- Route groups: `(auth)` = bare layout, `(main)` = `LayoutShell`. `proxy.ts` redirects unauthed users off protected routes (e.g. `/questions/ask`, `/admin/*`) to `/auth-gate`.
-- **Styling**: HeroUI v3 (+ local wrappers in `src/components/ui/`) + Tailwind 4 token classes (`bg-accent`, `text-foreground`, …). Color tokens in `src/lib/theme/colors.ts` (generated to CSS vars by `src/lib/theme/css.ts`); dark/light via `next-themes`. Full guide in `webapp/STYLE.md`.
+- **Server Actions** (`src/lib/actions/`, one file per domain: chat, stats, profile, admin, estimation, auth) are the primary data layer. All backend calls go through **`fetchClient<T>()`**: it prepends `API_URL`, attaches the session JWT, returns `{data, error}` (never throws), and calls `notFound()` on 404.
+- **Chat** (`src/app/(main)/chat/**`, `src/components/chat/`, `src/lib/chat/`): token streaming is SSE proxied by the route handlers `src/app/api/chat/[topicId]/stream` and `src/app/api/chat/[topicId]/regenerate/[userMessageId]`, which attach the session JWT and forward the abort signal. Client state is `useChatStream` plus the zustand `useChatStore`. Request and SSE event schemas are in `src/lib/schemas/chat.ts`. Chat statistics: `stats-actions.ts` + `src/lib/schemas/chat-stats.ts`; the profile page shows personal stats, `/admin/stats` the admin dashboard.
+- **Right sidebar**: the "Popular models this week" widget is shown on profile pages only (`showRightSidebar` in `src/lib/layout.ts`).
+- Zod schemas in `src/lib/schemas/` (form validation + `z.infer` types). Zustand stores and hooks in `src/lib/hooks/`. WebSocket (planning poker) is read-only push via `useRoomWebSocket.ts`; mutations go through server actions.
+- Route groups: `(auth)` = bare layout, `(main)` = `LayoutShell`. `proxy.ts` redirects unauthed users off protected routes (`/chat*`, `/admin/*`, `/session`) to `/auth-gate`. Guests (anonymous accounts) on `/chat*` are redirected to their profile page to upgrade. `next.config.ts` 301-redirects the removed `/questions/*` URLs to `/chat`.
+- **Styling**: HeroUI v3 (+ local wrappers in `src/components/ui/`, notably `Surface` / `surfaceClasses()`) + Tailwind 4 token classes (`bg-accent`, `text-foreground`, …). Color tokens in `src/lib/theme/colors.ts` (generated to CSS vars by `src/lib/theme/css.ts`); dark/light via `next-themes`. Full guide in `webapp/STYLE.md`.
 
 ## Auth (Keycloak, `overflow` realm)
 
-- Services validate Keycloak JWTs (`KeycloakOptions` in `appsettings.json`); user id via `User.FindFirstValue(ClaimTypes.NameIdentifier)`. Webapp uses NextAuth (`src/auth.ts`) — Keycloak SSO + Credentials providers.
-- **Guests get real Keycloak accounts** (random creds, `anon_*@anonymous.overflow.local` email) so the backend has a single auth path. Flow: `createGuestAndSignIn()` → `POST /api/auth/anonymous` → sign in. Upgrade via `POST /api/auth/upgrade`. Helpers in `src/lib/keycloak-admin.ts` (`isAnonymousEmail`, `ANONYMOUS_EMAIL_DOMAIN`).
+- Services validate Keycloak JWTs (`KeycloakOptions` in `appsettings.json`); user id via `User.FindFirstValue(ClaimTypes.NameIdentifier)`. Webapp uses NextAuth (`src/auth.ts`): Keycloak SSO + Credentials providers.
+- **Guests get real Keycloak accounts** (random creds, `anon_*@anonymous.overflow.local` email) so the backend has a single auth path. They can use Planning Poker; chat is for full accounts only. Flow: `createGuestAndSignIn()` → `POST /api/auth/anonymous` → sign in. Upgrade via `POST /api/auth/upgrade`. Helpers in `src/lib/keycloak-admin.ts` (`isAnonymousEmail`, `ANONYMOUS_EMAIL_DOMAIN`).
 - Anonymous-user gotcha: Keycloak users need `emailVerified: true`, `requiredActions: []`, non-empty `lastName`, no custom attributes — else Direct Access Grant fails with "Account is not fully set up".
 
 ## Infra / CI / deploy
 
 - Branches: `development` → staging (`apps-staging`), `main` → production (`apps-production`).
-- CI (`.github/workflows/ci-cd.yml`): build → test → Docker images → GHCR → `kubectl apply -k k8s/overlays/<env>`. Manifests: `k8s/base/` (per service) + `k8s/overlays/{staging,production}/` (Kustomize).
-- **Secrets**: dev = appsettings + env vars only. Staging/prod = Infisical at startup (`AddEnvVariablesAndConfigureSecrets()`), keys in `SCREAMING_SNAKE_CASE` with `__` → `:` (e.g. `CONNECTION_STRINGS__QUESTION_DB`).
+- CI (`.github/workflows/ci-cd.yml`): `build-and-test` (`dotnet build` + `dotnet test`, webapp `npm test`, `lint:design`) → `build-images` (GHCR) → `terraform` → `deploy-staging` / `deploy-production` (`kubectl apply -k k8s/overlays/<env>`, rollout checks, smoke tests). Manifests: `k8s/base/` (per service) + `k8s/overlays/{staging,production}/` (Kustomize).
+- **`kubectl apply` does not prune**: removing a service also means deleting its Deployment, Service and Ingress by hand (`kubectl delete deployment,service,ingress <name> -n <ns>`).
+- Chat streaming needs the NGINX ingress for `/api/chats` to keep `proxy-buffering: "off"` and `proxy-read-timeout` / `proxy-send-timeout` at 330s (set in both overlays on `chat-svc-ingress`).
+- Chat in staging and production calls the shared Ollama in `infra-production` (`ChatProviders:Ollama:Url` in `appsettings.Staging.json` / `appsettings.Production.json`).
+- **Secrets**: dev = appsettings + env vars only. Staging/prod = Infisical at startup (`AddEnvVariablesAndConfigureSecrets()`), keys in `SCREAMING_SNAKE_CASE` with `__` → `:` (e.g. `CONNECTION_STRINGS__CHAT_DB`). Databases are created by Terraform (`terraform/`); Terraform never drops them.

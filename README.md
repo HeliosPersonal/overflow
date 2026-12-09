@@ -1,24 +1,21 @@
 # Overflow
 
-A Stack Overflow–style Q&A platform built as .NET microservices with a Next.js frontend. It is intentionally over-engineered to exercise microservices, event-driven messaging, Kubernetes, CI/CD, secrets management, and observability.
+A private, ChatGPT-like LLM chat (Ollama-backed) plus Planning Poker, built as .NET microservices with a Next.js frontend. It is intentionally over-engineered to exercise microservices, event-driven messaging, Kubernetes, CI/CD, secrets management, and observability.
 
 ## Architecture
 
 ```
 Browser → Cloudflare → NGINX Ingress (K3s)
   /                     → webapp (Next.js 16)
-  /api/questions, /api/tags → question-svc   (PostgreSQL)
-  /api/search           → search-svc         (Typesense)
+  /api/chats            → chat-svc           (PostgreSQL, Redis, Ollama, SSE)
   /api/profiles         → profile-svc        (PostgreSQL)
   /api/stats            → stats-svc          (Marten on PostgreSQL)
-  /api/votes            → vote-svc           (PostgreSQL)
   /api/estimation       → estimation-svc     (PostgreSQL, Redis, WebSocket)
   /api/notifications    → notification-svc   (RabbitMQ, Mailgun)
 ```
 
 - Services exchange domain events over RabbitMQ via Wolverine.
 - Keycloak issues and validates JWTs for auth.
-- `data-seeder-svc` consumes `QuestionCreated` and generates AI answers.
 - Local development runs the same services under .NET Aspire.
 
 ## Tech Stack
@@ -27,7 +24,7 @@ Browser → Cloudflare → NGINX Ingress (K3s)
 |---|---|
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, HeroUI, NextAuth v5 |
 | Backend | .NET 11, ASP.NET Core, EF Core, Wolverine, Marten, CommandFlow (CQRS) |
-| Data | PostgreSQL (one database per service), Redis, Typesense |
+| Data | PostgreSQL (one database per service), Redis, Ollama |
 | Messaging | RabbitMQ (Wolverine) |
 | Auth | Keycloak (Google sign-in via identity brokering) |
 | Secrets | Infisical |
@@ -40,7 +37,7 @@ Browser → Cloudflare → NGINX Ingress (K3s)
 Prerequisites: .NET 11 SDK, Node.js 22+, Docker Desktop.
 
 ```bash
-# Backend: all services plus Postgres, RabbitMQ, Redis, Typesense, Keycloak, YARP gateway
+# Backend: all services plus Postgres, RabbitMQ, Redis, Ollama, Keycloak, YARP gateway
 cd Overflow.AppHost && dotnet run
 
 # Frontend (separate terminal)
@@ -60,29 +57,23 @@ cd webapp && npm install && npm run dev
 
 | Service | Description | Docs |
 |---|---|---|
-| [QuestionService](Overflow.QuestionService/) | Questions, answers, tags; publishes domain events via a durable outbox | [README](Overflow.QuestionService/README.md) |
-| [SearchService](Overflow.SearchService/) | Full-text search via Typesense | [README](Overflow.SearchService/README.md) |
-| [ProfileService](Overflow.ProfileService/) | User profiles and reputation | [README](Overflow.ProfileService/README.md) |
-| [StatsService](Overflow.StatsService/) | Trending tags, top users (Marten projections) | [README](Overflow.StatsService/README.md) |
-| [VoteService](Overflow.VoteService/) | Upvotes and downvotes | [README](Overflow.VoteService/README.md) |
+| [ChatService](Overflow.ChatService/) | Topics, messages, SSE streaming, model registry (Ollama) | [README](Overflow.ChatService/README.md) |
+| [ProfileService](Overflow.ProfileService/) | User profiles | [README](Overflow.ProfileService/README.md) |
+| [StatsService](Overflow.StatsService/) | Chat usage statistics (Marten projections) | [README](Overflow.StatsService/README.md) |
 | [EstimationService](Overflow.EstimationService/) | Planning Poker rooms over WebSocket | [README](Overflow.EstimationService/README.md) |
 | NotificationService | Email notifications (Mailgun) via RabbitMQ | — |
-| [DataSeederService](Overflow.DataSeederService/) | AI answer generation for new questions | [README](Overflow.DataSeederService/README.md) |
 
 Shared libraries: [Overflow.Common](Overflow.Common/README.md) (secrets, auth, Wolverine/RabbitMQ, migrations), [Overflow.Contracts](Overflow.Contracts/README.md) (message records), [Overflow.ServiceDefaults](Overflow.ServiceDefaults/README.md) (OpenTelemetry, health, discovery), [Overflow.AppHost](Overflow.AppHost/README.md) (Aspire, local only).
 
 ## Event Flow
 
 ```
-question-svc      → QuestionCreated / Updated / Deleted, AnswerCountUpdated, AnswerAccepted, UserReputationChanged
-vote-svc          → VoteCasted, UserReputationChanged
+chat-svc          → ChatTopicCreated / ChatTopicDeleted / ChatMessageCompleted / ChatMessageRated
+profile-svc       → UserDeleted
 
-search-svc        ← QuestionCreated / Updated / Deleted, AnswerCountUpdated, AnswerAccepted
-stats-svc         ← QuestionCreated, UserReputationChanged, UserDeleted
-profile-svc       ← UserReputationChanged, UserDeleted
-question-svc      ← VoteCasted, UserDeleted
-vote-svc          ← UserDeleted
-data-seeder-svc   ← QuestionCreated
+stats-svc         ← ChatTopicCreated / ChatTopicDeleted / ChatMessageCompleted / ChatMessageRated, UserDeleted
+chat-svc          ← ChatMessageCompleted (auto-title), UserDeleted
+profile-svc       ← UserDeleted
 notification-svc  ← SendNotification
 ```
 

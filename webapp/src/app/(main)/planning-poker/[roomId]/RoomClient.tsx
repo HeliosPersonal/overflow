@@ -88,7 +88,7 @@ export default function RoomClient({roomId, isAuthenticated}: {
     const showCardPicker = !isArchived && !isSpectator && (isVoting || isRevealed);
 
     return (
-        <div className="h-full bg-content1 flex flex-col overflow-hidden">
+        <div className="h-full flex flex-col overflow-hidden">
             <RoomHeader
                 room={room} editingTitle={actions.editingTitle} titleDraft={actions.titleDraft}
                 onTitleDraftChange={actions.setTitleDraft} onStartEditingTitle={actions.startEditingTitle}
@@ -102,7 +102,7 @@ export default function RoomClient({roomId, isAuthenticated}: {
             />
 
             <div className="flex-1 flex overflow-hidden min-h-0">
-                <div className="flex-1 flex flex-col transition-all duration-300 relative min-w-0">
+                <div className="flex-1 flex flex-col transition-[width] duration-300 relative min-w-0">
                     <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
                         <div className="shrink-0 px-2 sm:px-4 pt-1 flex justify-center">
                             <div className="w-full max-w-[860px]">
