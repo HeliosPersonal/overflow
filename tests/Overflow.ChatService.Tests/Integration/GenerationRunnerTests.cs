@@ -271,7 +271,7 @@ public class GenerationRunnerTests(PostgresFixture pg)
         yield return FakeChatClient.Usage(10, 2);
         yield return new ChatResponseUpdate(ChatRole.Assistant,
             [new FunctionCallContent("c1", "web_search", new Dictionary<string, object?> { ["query"] = "dotnet" })]);
-        var text = await session.SearchAsync("dotnet", ct);
+        var text = await session.SearchAsync("dotnet", "c1", ct);
         yield return new ChatResponseUpdate(ChatRole.Tool, [new FunctionResultContent("c1", text)]);
         yield return new ChatResponseUpdate(ChatRole.Assistant, "Answer [1]");
         yield return FakeChatClient.Usage(20, 5);
@@ -353,6 +353,75 @@ public class GenerationRunnerTests(PostgresFixture pg)
         var reply = await read.Messages.SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.Assistant);
         Assert.Null(reply.Sources);          // nothing usable was found
         Assert.Equal(["dotnet"], reply.SearchQueries);
+    }
+
+    /// <summary>Real function-invocation loop around a scripted model: pass 1 emits <paramref name="calls"/>, pass 2 answers.</summary>
+    private static FakeChatClient RealLoop(SearchSession session, params FunctionCallContent[] calls)
+    {
+        var pass = 0;
+        var inner = new FakeChatClient
+        {
+            Stream = _ => ++pass == 1
+                ? Updates(new ChatResponseUpdate(ChatRole.Assistant, [.. calls]))
+                : Updates(new ChatResponseUpdate(ChatRole.Assistant, "Answer")),
+        };
+        var loop = new ChatClientBuilder(inner).UseFunctionInvocation().Build();
+        return new FakeChatClient
+        {
+            Stream = ct => loop.GetStreamingResponseAsync(
+                [new ChatMessage(ChatRole.User, "hi")], new ChatOptions { Tools = [session.Tool] }, ct),
+        };
+
+        static async IAsyncEnumerable<ChatResponseUpdate> Updates(ChatResponseUpdate update)
+        {
+            await Task.Yield();
+            yield return update;
+        }
+    }
+
+    [DockerFact]
+    public async Task WebSearch_UnknownToolCall_GetsFailedToolEnd()
+    {
+        var (topic, userMsg) = await Seed();
+        var session = new FakeSearchSessionFactory().Create("x");
+        var client = RealLoop(session, new FunctionCallContent("c0", "nope", new Dictionary<string, object?>()));
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, new FakePublisher()), SearchRequest(topic, userMsg, session));
+        }
+
+        Assert.Equal(["start", "tool_start", "tool_end", "delta", "done"], events.Select(e => e.Event));
+        var end = Assert.IsType<ToolEndData>(events[2].Data);
+        Assert.Equal("c0", end.Id);
+        Assert.True(end.Failed);
+        Assert.Empty(end.Sources);
+    }
+
+    [DockerFact]
+    public async Task WebSearch_UnrecordedFirstCall_DoesNotShiftPairingOfTheSecond()
+    {
+        var (topic, userMsg) = await Seed();
+        var session = new FakeSearchSessionFactory().Create("x");
+        var client = RealLoop(session,
+            new FunctionCallContent("c0", "nope", new Dictionary<string, object?>()),
+            new FunctionCallContent("c1", "web_search", new Dictionary<string, object?> { ["query"] = "dotnet" }));
+
+        List<ChatStreamEvent> events;
+        await using (var db = pg.CreateDbContext())
+        {
+            events = await Run(Runner(db, client, new FakePublisher()), SearchRequest(topic, userMsg, session));
+        }
+
+        var starts = events.Where(e => e.Event == "tool_start").Select(e => ((ToolStartData)e.Data).Id).ToList();
+        var ends = events.Where(e => e.Event == "tool_end").Select(e => (ToolEndData)e.Data).ToList();
+        Assert.Equal(["c0", "c1"], starts);
+        Assert.Equal(["c0", "c1"], ends.Select(e => e.Id));
+        Assert.True(ends[0].Failed);
+        Assert.Empty(ends[0].Sources);
+        Assert.False(ends[1].Failed);
+        Assert.Equal("https://one.example/a", Assert.Single(ends[1].Sources).Url);
     }
 
     [DockerFact]

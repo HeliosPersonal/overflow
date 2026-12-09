@@ -7,7 +7,7 @@ using Overflow.ChatService.Options;
 
 namespace Overflow.ChatService.Llm.Search;
 
-public sealed record SearchCall(string Query, IReadOnlyList<SearchResult> Results, bool Failed);
+public sealed record SearchCall(string? CallId, string Query, IReadOnlyList<SearchResult> Results, bool Failed);
 
 public interface ISearchSessionFactory
 {
@@ -25,8 +25,8 @@ public sealed class SearchSessionFactory(
 /// <summary>
 /// One generation's web-search state: owns the <c>web_search</c> tool, records every call and numbers the
 /// distinct sources globally (<c>[1]</c>, <c>[2]</c>, …) so model citations match the stored source list.
-/// Tool invocations are sequential (FunctionInvokingChatClient default), so <see cref="Calls"/> order equals
-/// the order of FunctionResultContent in the stream.
+/// Calls are keyed by the provider call id so a FunctionResultContent maps to exactly its own call, even when
+/// other tool calls (unknown tool, unbindable arguments) never reach <see cref="SearchAsync(string, string?, CancellationToken)"/>.
 /// </summary>
 public sealed class SearchSession
 {
@@ -67,12 +67,22 @@ public sealed class SearchSession
         return false;
     }
 
-    public async Task<string> SearchAsync([Description("The search query")] string query, CancellationToken ct)
+    public bool TryGetCallById(string? callId, out SearchCall call)
+    {
+        var found = callId is null ? null : _calls.Find(c => c.CallId == callId);
+        call = found!;
+        return found is not null;
+    }
+
+    public Task<string> SearchAsync([Description("The search query")] string query, CancellationToken ct) =>
+        SearchAsync(query, FunctionInvokingChatClient.CurrentContext?.CallContent.CallId, ct);
+
+    public async Task<string> SearchAsync(string query, string? callId, CancellationToken ct)
     {
         query = (query ?? "").Trim();
         if (query.Length == 0)
         {
-            return Record(query, [], failed: true, "Error: the search query is empty.");
+            return Record(callId, query, [], failed: true, "Error: the search query is empty.");
         }
 
         if (query.Length > _options.MaxQueryChars)
@@ -82,7 +92,7 @@ public sealed class SearchSession
 
         if (!await _quota.TryAcquireAsync(_userId, ct))
         {
-            return Record(query, [], failed: true,
+            return Record(callId, query, [], failed: true,
                 "Error: the daily web search limit is reached. Answer without searching and tell the user.");
         }
 
@@ -90,12 +100,12 @@ public sealed class SearchSession
         {
             var results = await _provider.SearchAsync(query, ct);
             return results.Count == 0
-                ? Record(query, results, failed: false, "No results found.")
-                : Record(query, results, failed: false, Format(results));
+                ? Record(callId, query, results, failed: false, "No results found.")
+                : Record(callId, query, results, failed: false, Format(results));
         }
         catch (SearchProviderException)
         {
-            return Record(query, [], failed: true,
+            return Record(callId, query, [], failed: true,
                 "Error: web search is unavailable. Answer without searching and tell the user.");
         }
     }
@@ -127,9 +137,9 @@ public sealed class SearchSession
         return _sources.Count;
     }
 
-    private string Record(string query, IReadOnlyList<SearchResult> results, bool failed, string text)
+    private string Record(string? callId, string query, IReadOnlyList<SearchResult> results, bool failed, string text)
     {
-        _calls.Add(new SearchCall(query, results, failed));
+        _calls.Add(new SearchCall(callId, query, results, failed));
         return text;
     }
 }

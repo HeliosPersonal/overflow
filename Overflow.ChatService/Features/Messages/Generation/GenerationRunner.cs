@@ -76,7 +76,6 @@ public sealed class GenerationRunner(
                 .GetStreamingResponseAsync(request.Context, chatOptions, linked.Token)
                 .GetAsyncEnumerator(linked.Token);
 
-            var reportedSearchCalls = 0;
             while (stream is not null)
             {
                 string? delta;
@@ -102,10 +101,11 @@ public sealed class GenerationRunner(
                                 toolEvents.Add(ChatStreamEvent.ToolStart(call.CallId, call.Name, QueryOf(call)));
                                 break;
                             case FunctionResultContent result:
-                                if (request.Search is { } search && search.TryGetCall(reportedSearchCalls++, out var finished))
-                                {
-                                    toolEvents.Add(ChatStreamEvent.ToolEnd(result.CallId, finished.Results, finished.Failed));
-                                }
+                                // Every tool_start needs exactly one tool_end; a result with no recorded search
+                                // (unknown tool, unbindable arguments) is a failed call with no sources.
+                                toolEvents.Add(request.Search is { } search && search.TryGetCallById(result.CallId, out var finished)
+                                    ? ChatStreamEvent.ToolEnd(result.CallId, finished.Results, finished.Failed)
+                                    : ChatStreamEvent.ToolEnd(result.CallId, [], failed: true));
 
                                 break;
                         }
