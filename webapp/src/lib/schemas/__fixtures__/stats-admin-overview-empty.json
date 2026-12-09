@@ -1,0 +1,65 @@
+{
+  "days": 7,
+  "daily": [
+    {
+      "date": "2030-12-30",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-31",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2031-01-01",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2031-01-02",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2031-01-03",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2031-01-04",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2031-01-05",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    }
+  ],
+  "modelShare": [],
+  "totalMessages": 0,
+  "totalTopics": 0,
+  "totalTokens": 0
+}

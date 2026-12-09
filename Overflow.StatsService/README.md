@@ -32,7 +32,18 @@ Defined in `Controllers/ChatStatsController.cs` (route prefix `/stats`).
 ## Events Consumed
 
 | Event | Handler | Action |
-|---|---|---|
+|**Idempotent consumption.** RabbitMQ is at-least-once, so `ChatEventsHandler` inserts a `ProcessedMessage` document
+(Id = Wolverine envelope id = AMQP `message_id`) in the same Marten session as the event append. A redelivery violates
+the key, the transaction rolls back (event, projections and marker) and the duplicate is dropped with a warning.
+Marten leaves an inert `tombstone` row in `mt_events` for each dropped duplicate. Chosen over Wolverine's durable
+inbox, which would add its own message-store tables to the stats DB and remembers handled envelopes only for a short
+retention window. `ProcessedMessage` is a normal Marten document table (auto-created like the others) and is not pruned.
+
+**Visible replies.** Message totals, per-model replies and the model share all use the same definition
+(`ChatStatsApplier.IsVisibleReply`: not Failed, and not Stopped with 0 completion tokens), stored as
+`ModelDailyStats.VisibleReplies` (null on older documents -> falls back to Completed + Stopped).
+
+---|---|---|
 | `ChatTopicCreated`, `ChatTopicDeleted`, `ChatMessageCompleted`, `ChatMessageRated` | `ChatEventsHandler` | Appended to the stream keyed by user id; `ChatStatsProjection` (inline) updates the aggregates |
 | `UserDeleted` | `UserDeletedHandler` | Deletes the user's `UserDailyChatStats` and `DailyActiveUser` documents and archives the stream |
 

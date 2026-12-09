@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk"/>
+        <PackageReference Include="xunit"/>
+        <PackageReference Include="xunit.runner.visualstudio"/>
+        <PackageReference Include="Testcontainers.PostgreSql"/>
+        <PackageReference Include="Testcontainers.RabbitMq"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\Overflow.ChatService\Overflow.ChatService.csproj"/>
+        <ProjectReference Include="..\..\Overflow.ProfileService\Overflow.ProfileService.csproj"/>
+        <ProjectReference Include="..\..\Overflow.StatsService\Overflow.StatsService.csproj"/>
+        <ProjectReference Include="..\..\Overflow.NotificationService\Overflow.NotificationService.csproj"/>
+    </ItemGroup>
+</Project>

@@ -22,6 +22,7 @@ public static class ChatStatsMartenExtensions
         opts.Schema.For<ModelDailyStats>().Index(x => x.Date);
         opts.Schema.For<DailyActiveUser>().Index(x => x.UserId).Index(x => x.Date);
         opts.Schema.For<GlobalDailyStats>().Index(x => x.Date);
+        opts.Schema.For<ProcessedMessage>();
 
         opts.Projections.Add(new ChatStatsProjection(), ProjectionLifecycle.Inline);
         return opts;

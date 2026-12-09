@@ -146,4 +146,30 @@ public class ChatStatsApplierTests
         Assert.Equal(9, user.PromptTokens);
         Assert.Equal(9, global.PromptTokens);
     }
+
+    [Fact]
+    public void ModelDoc_VisibleReplies_ExcludesFailedAndEmptyStopped()
+    {
+        var doc = new ModelDailyStats { Id = "m1:2031-01-05", ModelId = "m1" };
+
+        ChatStatsApplier.Apply(doc, TestEvents.Completed());
+        ChatStatsApplier.Apply(doc, TestEvents.Completed(status: ChatMessageStatus.Stopped, completion: 3));
+        ChatStatsApplier.Apply(doc, TestEvents.Completed(status: ChatMessageStatus.Stopped, completion: 0));
+        ChatStatsApplier.Apply(doc, TestEvents.Completed(status: ChatMessageStatus.Failed, completion: 0));
+
+        Assert.Equal(2, doc.VisibleReplies);
+        Assert.Equal(1, doc.Completed);
+        Assert.Equal(2, doc.Stopped); // raw attempt counters stay untouched
+        Assert.Equal(1, doc.Failed);
+    }
+
+    [Fact]
+    public void ModelDoc_LegacyWithoutVisibleReplies_IsSeededFromOldCounters()
+    {
+        var doc = new ModelDailyStats { Id = "m1:2031-01-05", ModelId = "m1", Completed = 4, Stopped = 1 };
+
+        ChatStatsApplier.Apply(doc, TestEvents.Completed());
+
+        Assert.Equal(6, doc.VisibleReplies);
+    }
 }

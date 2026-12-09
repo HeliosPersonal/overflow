@@ -13,6 +13,8 @@ namespace Overflow.Common.CommonExtensions;
 
 public static class WolverineExtensions
 {
+    private const string ContractsNamespace = "Overflow.Contracts";
+
     public static async Task UseWolverineWithRabbitMqAsync(
         this IHostApplicationBuilder builder,
         Action<WolverineOptions> configureMessaging,
@@ -79,6 +81,9 @@ public static class WolverineExtensions
 
             transport.UseConventionalRouting(x =>
             {
+                // Only the shared contracts travel over Rabbit. Without this, CommandFlow handlers (named *Handler with
+                // a Handle method) are also discovered by Wolverine and every command/query got its own exchange + queue.
+                x.IncludeTypes(t => t.Namespace == ContractsNamespace);
                 x.QueueNameForListener(t => $"{t.FullName}.{builder.Environment.ApplicationName}");
             });
 

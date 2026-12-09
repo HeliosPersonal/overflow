@@ -61,7 +61,7 @@ public static class ChatStatsAggregator
                 var ttft = LatencyHistogram.Merge(g.Select(d => d.TtftBuckets));
 
                 return new ModelSummary(
-                    g.Key, completed + stopped, completed, stopped, failed,
+                    g.Key, g.Sum(VisibleReplies), completed, stopped, failed,
                     Share(failed, attempts), Share(stopped, attempts),
                     g.Sum(d => d.PromptTokens), g.Sum(d => d.CompletionTokens),
                     LatencyHistogram.Percentile(latency, 0.5), LatencyHistogram.Percentile(latency, 0.95),
@@ -99,12 +99,15 @@ public static class ChatStatsAggregator
 
     private static IReadOnlyList<ModelShare> ModelShares(IEnumerable<ModelDailyStats> models, int take) =>
         models.GroupBy(m => m.ModelId)
-            .Select(g => new ModelShare(g.Key, g.Sum(m => m.Completed + m.Stopped)))
+            .Select(g => new ModelShare(g.Key, g.Sum(VisibleReplies)))
             .Where(s => s.Messages > 0)
             .OrderByDescending(s => s.Messages)
             .ThenBy(s => s.ModelId, StringComparer.Ordinal)
             .Take(take)
             .ToList();
+
+    /// <summary>Visible replies of one document; legacy documents without the counter fall back to Completed + Stopped.</summary>
+    private static int VisibleReplies(ModelDailyStats d) => d.VisibleReplies ?? d.Completed + d.Stopped;
 
     private static double? Share(int part, int whole) => whole == 0 ? null : (double)part / whole;
 }

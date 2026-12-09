@@ -23,7 +23,7 @@ public class UserDeletedHandlerTests(MartenFixture fx)
         foreach (var user in new[] { victim, other })
         {
             await using var s = fx.Store.LightweightSession();
-            await ChatEventsHandler.Handle(TestEvents.Completed(user, model, at: at), s, gate, default);
+            await ChatEventsHandler.Handle(TestEvents.Completed(user, model, at: at), TestEvents.NewEnvelope(), s, gate, TestEvents.IntakeLogger, default);
         }
 
         var logger = new FakeLogger<UserDeletedHandler>();

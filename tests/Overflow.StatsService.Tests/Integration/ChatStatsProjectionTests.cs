@@ -89,4 +89,41 @@ public class ChatStatsProjectionTests(MartenFixture fx)
         Assert.Equal("unknown", m.ModelId);
         Assert.Equal(1, m.Up);
     }
+
+    [DockerFact]
+    public async Task ModelDocument_StoredWithoutVisibleReplies_LoadsAndIsSeededOnNextWrite()
+    {
+        var user = $"u-{Guid.NewGuid():N}";
+        var model = $"m-{Guid.NewGuid():N}";
+        var at = new DateTime(2031, 3, 2, 10, 0, 0, DateTimeKind.Utc);
+        var id = ChatStatsIds.ModelDaily(model, new DateOnly(2031, 3, 2));
+
+        await Append(user, TestEvents.Completed(user, model, at: at));
+        await Append(user, TestEvents.Completed(user, model, at: at));
+
+        // Simulate a document written by the previous version: strip the new property from the stored JSON.
+        await using (var conn = new Npgsql.NpgsqlConnection(fx.ConnectionString))
+        {
+            await conn.OpenAsync();
+            await using var cmd = new Npgsql.NpgsqlCommand(
+                "update public.mt_doc_modeldailystats set data = data - 'VisibleReplies' - 'visibleReplies' where id = @id", conn);
+            cmd.Parameters.AddWithValue("id", id);
+            Assert.Equal(1, await cmd.ExecuteNonQueryAsync());
+        }
+
+        await using (var q = fx.Store.QuerySession())
+        {
+            var legacy = await q.LoadAsync<ModelDailyStats>(id);
+            Assert.NotNull(legacy);
+            Assert.Null(legacy.VisibleReplies);
+            Assert.Equal(2, legacy.Completed);
+        }
+
+        await Append(user, TestEvents.Completed(user, model, at: at));
+
+        await using var q2 = fx.Store.QuerySession();
+        var after = await q2.LoadAsync<ModelDailyStats>(id);
+        Assert.Equal(3, after!.VisibleReplies);
+        Assert.Equal(3, after.Completed);
+    }
 }

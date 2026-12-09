@@ -1,0 +1,15 @@
+{
+  "days": 7,
+  "chats": 3,
+  "messages": 7,
+  "topModels": [
+    {
+      "modelId": "qwen3.5:4b",
+      "messages": 4
+    },
+    {
+      "modelId": "qwen3:8b",
+      "messages": 3
+    }
+  ]
+}

@@ -14,6 +14,7 @@
     <Project Path="tests/Overflow.UnitTests/Overflow.UnitTests.csproj" />
     <Project Path="tests/Overflow.ChatService.Tests/Overflow.ChatService.Tests.csproj" />
     <Project Path="tests/Overflow.StatsService.Tests/Overflow.StatsService.Tests.csproj" />
+    <Project Path="tests/Overflow.IntegrationTests/Overflow.IntegrationTests.csproj" />
   </Folder>
   <Project Path="Overflow.AppHost/Overflow.AppHost.csproj" />
   <Project Path="Overflow.ServiceDefaults/Overflow.ServiceDefaults.csproj" />

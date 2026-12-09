@@ -13,6 +13,13 @@ public class ModelDailyStats
     public int Stopped { get; set; }
     public int Failed { get; set; }
 
+    /// <summary>
+    /// Visible replies (not Failed, not an empty Stopped) - the same definition as the message totals.
+    /// Null on documents written before this field existed; readers fall back to Completed + Stopped
+    /// and the applier seeds it from those counters on the next write.
+    /// </summary>
+    public int? VisibleReplies { get; set; }
+
     public long PromptTokens { get; set; }
     public long CompletionTokens { get; set; }
 

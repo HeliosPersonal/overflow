@@ -1,0 +1,21 @@
+{
+  "days": 365,
+  "totals": {
+    "topics": 2,
+    "messages": 4,
+    "promptTokens": 177,
+    "completionTokens": 327,
+    "activeDays": 2
+  },
+  "favouriteModel": "qwen3.5:4b",
+  "daily": [
+    {
+      "date": "2031-01-04",
+      "messages": 2
+    },
+    {
+      "date": "2031-01-05",
+      "messages": 2
+    }
+  ]
+}
