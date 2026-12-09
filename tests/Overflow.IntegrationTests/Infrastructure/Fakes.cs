@@ -21,6 +21,10 @@ public sealed class FakeModelRegistry : IModelRegistry, IChatClient
         [new() { Id = ModelId, Provider = "ollama", DisplayName = "Test", ContextWindow = 8192 }];
 
     public ChatModelOptions? Find(string modelId) => Models.FirstOrDefault(m => m.Id == modelId);
+    public ChatModelOptions? FindFor(string modelId, bool isAdmin) =>
+        Find(modelId) is { } m && (isAdmin || !m.AdminOnly) ? m : null;
+    public IReadOnlyList<ChatModelOptions> ModelsFor(bool isAdmin) =>
+        isAdmin ? Models : [.. Models.Where(m => !m.AdminOnly)];
     public IChatClient GetClient(string modelId) => this;
     public ChatOptions CreateOptions(string modelId, int maxOutputTokens) =>
         new() { ModelId = modelId, MaxOutputTokens = maxOutputTokens };
