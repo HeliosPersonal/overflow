@@ -5,6 +5,9 @@ on:
     branches:
       - development
       - main
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
 #  pull_request:
 #    branches:
 #      - development
@@ -27,6 +30,11 @@ on:
 permissions:
   contents: read
   packages: write
+
+# One run per ref. Superseded development runs are cancelled; main/production runs never are.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref == 'refs/heads/development' }}
 
 env:
   DOCKER_REGISTRY: ghcr.io
@@ -149,17 +157,6 @@ jobs:
       - name: 🔧 Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: 🔧 Determine build environment
-        if: matrix.service == 'WebApp'
-        id: webapp_env
-        run: |
-          # Determine environment based on branch
-          if [ "${{ github.ref }}" == "refs/heads/main" ]; then
-            echo "build_env=production" >> $GITHUB_OUTPUT
-          else
-            echo "build_env=staging" >> $GITHUB_OUTPUT
-          fi
-
       - name: 🏷️ Compute image tags
         id: image_tags
         run: |
@@ -192,7 +189,7 @@ jobs:
             infisical_client_secret=${{ secrets.INFISICAL_CLIENT_SECRET }}
             infisical_project_id=${{ secrets.INFISICAL_PROJECT_ID }}
           build-args: |
-            NODE_ENV=${{ steps.webapp_env.outputs.build_env }}
+            NODE_ENV=production
             COMMIT_SHA=${{ github.sha }}
 
   # ============================================================================
@@ -376,17 +373,19 @@ jobs:
 
       - name: 🧪 Smoke tests
         run: |
-          fail=0
-          for target in profile-svc:8080/health stats-svc:8080/health chat-svc:8080/health \
-                        estimation-svc:8080/health notification-svc:8080/health overflow-webapp:3000/; do
-            if kubectl run "curl-$RANDOM" --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
-                 curl -sf -m 5 -o /dev/null "http://$target"; then
-              echo "✅ $target"
-            else
-              echo "❌ $target"; fail=1
-            fi
-          done
-          exit $fail
+          # One short-lived pod probes every service (cheaper than one pod per target).
+          out=$(kubectl run "smoke-$RANDOM" --image=curlimages/curl:8.23.0 --rm -i --restart=Never \
+            -n ${{ env.NAMESPACE }} --command -- sh -c '
+              f=0
+              for t in profile-svc:8080/health stats-svc:8080/health chat-svc:8080/health \
+                       estimation-svc:8080/health notification-svc:8080/health overflow-webapp:3000/; do
+                if curl -sf -m 5 -o /dev/null "http://$t"; then echo "✅ $t"; else echo "❌ $t"; f=1; fi
+              done
+              exit $f' 2>&1) || true
+          echo "$out"
+          if echo "$out" | grep -q "❌" || ! echo "$out" | grep -q "✅"; then
+            echo "Smoke tests failed"; exit 1
+          fi
 
       - name: 🧹 Cleanup old resources
         run: |
@@ -494,17 +493,19 @@ jobs:
 
       - name: 🧪 Smoke tests
         run: |
-          fail=0
-          for target in profile-svc:8080/health stats-svc:8080/health chat-svc:8080/health \
-                        estimation-svc:8080/health notification-svc:8080/health overflow-webapp:3000/; do
-            if kubectl run "curl-$RANDOM" --image=curlimages/curl:8.23.0 --rm -i --restart=Never -n ${{ env.NAMESPACE }} -- \
-                 curl -sf -m 5 -o /dev/null "http://$target"; then
-              echo "✅ $target"
-            else
-              echo "❌ $target"; fail=1
-            fi
-          done
-          exit $fail
+          # One short-lived pod probes every service (cheaper than one pod per target).
+          out=$(kubectl run "smoke-$RANDOM" --image=curlimages/curl:8.23.0 --rm -i --restart=Never \
+            -n ${{ env.NAMESPACE }} --command -- sh -c '
+              f=0
+              for t in profile-svc:8080/health stats-svc:8080/health chat-svc:8080/health \
+                       estimation-svc:8080/health notification-svc:8080/health overflow-webapp:3000/; do
+                if curl -sf -m 5 -o /dev/null "http://$t"; then echo "✅ $t"; else echo "❌ $t"; f=1; fi
+              done
+              exit $f' 2>&1) || true
+          echo "$out"
+          if echo "$out" | grep -q "❌" || ! echo "$out" | grep -q "✅"; then
+            echo "Smoke tests failed"; exit 1
+          fi
 
       - name: 🧹 Cleanup old resources
         run: |
