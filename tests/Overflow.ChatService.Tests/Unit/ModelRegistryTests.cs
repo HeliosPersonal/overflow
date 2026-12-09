@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Overflow.ChatService.Llm;
 using Overflow.ChatService.Options;
 using OllamaSharp.Models;
@@ -14,6 +15,7 @@ public class ModelRegistryTests
             [
                 new ChatModelOptions { Id = "qwen3.5:4b", Provider = "ollama", DisplayName = "Qwen", ContextWindow = 32768 },
                 new ChatModelOptions { Id = "llama3.2:3b", Provider = "ollama", DisplayName = "Llama", ContextWindow = 8192 },
+                new ChatModelOptions { Id = "qwen3:8b", Provider = "ollama", DisplayName = "Qwen 8B", ContextWindow = 32768, SupportsTools = true },
             ],
         }),
         Microsoft.Extensions.Options.Options.Create(new OllamaProviderOptions { Url = "http://localhost:11434" }));
@@ -96,5 +98,25 @@ public class ModelRegistryTests
 
         Assert.True(For(1000).Validate(null, models).Failed);
         Assert.True(For(999).Validate(null, models).Succeeded);
+    }
+
+    [Fact]
+    public void GetClient_ForToolModel_WrapsWithFunctionInvocation()
+    {
+        using var registry = Create();
+
+        var client = registry.GetClient("qwen3:8b");
+
+        var fic = client.GetService<FunctionInvokingChatClient>();
+        Assert.NotNull(fic);
+        Assert.Equal(ModelRegistry.MaxToolIterations, fic.MaximumIterationsPerRequest);
+    }
+
+    [Fact]
+    public void GetClient_ForNonToolModel_IsNotWrapped()
+    {
+        using var registry = Create();
+
+        Assert.Null(registry.GetClient("qwen3.5:4b").GetService<FunctionInvokingChatClient>());
     }
 }

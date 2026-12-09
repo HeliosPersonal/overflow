@@ -9,6 +9,8 @@ namespace Overflow.ChatService.Llm;
 
 public sealed class ModelRegistry : IModelRegistry, IDisposable
 {
+    public const int MaxToolIterations = 3;
+
     private readonly ChatModelsOptions _options;
     private readonly HttpClient _ollamaHttp;
     private readonly ConcurrentDictionary<string, IChatClient> _clients = new();
@@ -37,10 +39,18 @@ public sealed class ModelRegistry : IModelRegistry, IDisposable
         var model = Find(modelId) ?? throw new ArgumentException($"Unknown model '{modelId}'.", nameof(modelId));
         return _clients.GetOrAdd(model.Id, id => model.Provider switch
         {
-            ChatProviders.Ollama => new OllamaApiClient(_ollamaHttp, id),
+            ChatProviders.Ollama => WithTools(new OllamaApiClient(_ollamaHttp, id), model),
             _ => throw new InvalidOperationException($"Unsupported provider '{model.Provider}'."),
         });
     }
+
+    /// <summary>Tool-capable models get the function-invocation loop; it is a pass-through when no tools are supplied.</summary>
+    private static IChatClient WithTools(IChatClient inner, ChatModelOptions model) =>
+        !model.SupportsTools
+            ? inner
+            : new ChatClientBuilder(inner)
+                .UseFunctionInvocation(configure: c => c.MaximumIterationsPerRequest = MaxToolIterations)
+                .Build();
 
     public ChatOptions CreateOptions(string modelId, int maxOutputTokens)
     {
