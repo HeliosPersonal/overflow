@@ -29,6 +29,9 @@ public static class OpenTelemetryExtensions
         builder.Logging.AddFilter("System.Net.Http.HttpClient.OtlpTraceExporter.ClientHandler", LogLevel.Warning);
         builder.Logging.AddFilter("System.Net.Http.HttpClient.OtlpMetricExporter.LogicalHandler", LogLevel.Warning);
         builder.Logging.AddFilter("System.Net.Http.HttpClient.OtlpMetricExporter.ClientHandler", LogLevel.Warning);
+        // Services authenticate with JWT bearer only and use no DataProtection-backed features,
+        // so the "keys not persisted" warning is noise on every pod start.
+        builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
 
         builder.Logging.AddOpenTelemetry(logging =>
         {
