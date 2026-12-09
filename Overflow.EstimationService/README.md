@@ -8,7 +8,7 @@ Real-time Planning Poker estimation rooms with WebSocket push.
 
 |               |                                                                                    |
 |---------------|------------------------------------------------------------------------------------|
-| **Type**      | .NET 10 ASP.NET Core (Controllers + CommandFlow CQRS + WebSocket endpoint)         |
+| **Type**      | .NET 11 ASP.NET Core (Controllers + CommandFlow CQRS + WebSocket endpoint)         |
 | **Database**  | PostgreSQL via EF Core (`estimationDb`)                                            |
 | **Cache**     | FusionCache for profile data only (L1 in-memory + L2 Redis); no room state caching |
 | **Real-time** | Raw WebSocket (server → client snapshots) + Redis pub/sub cross-pod sync           |

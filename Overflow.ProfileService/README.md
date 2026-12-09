@@ -8,7 +8,7 @@ User profiles and reputation tracking — auto-creates profiles on first authent
 
 |               |                                               |
 |---------------|-----------------------------------------------|
-| **Type**      | .NET 10 ASP.NET Core (Controllers)            |
+| **Type**      | .NET 11 ASP.NET Core (Controllers)            |
 | **Database**  | PostgreSQL via EF Core (`profileDb`)          |
 | **Messaging** | Wolverine — subscribes to events via RabbitMQ |
 | **Auth**      | Keycloak JWT                                  |

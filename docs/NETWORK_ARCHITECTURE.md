@@ -1,239 +1,75 @@
-# Overflow — Network Architecture
+# Network Architecture
 
-Detailed diagrams of how all infrastructure components connect.
+How traffic and connections flow between Cloudflare, the cluster, and shared infrastructure. Deployment and operations are in [INFRASTRUCTURE.md](./INFRASTRUCTURE.md).
 
----
-
-## High-Level Network Flow
+## Traffic Path
 
 ```
-User Browser
-https://staging.devoverflow.org
-        │
-        │ DNS: staging.devoverflow.org → Cloudflare edge IP
-        ▼
-┌───────────────────────────────────────────────────────┐
-│  CLOUDFLARE EDGE                                      │
-│  • Global CDN (295+ PoPs)                             │
-│  • DDoS protection (L3/L4/L7)                        │
-│  • WAF                                               │
-│  • SSL/TLS termination (Cloudflare ↔ Origin)         │
-│  • Caching                                           │
-│                                                       │
-│  A Records (proxied, updated by DDNS):               │
-│    staging.devoverflow.org   → home IP               │
-│    www.devoverflow.org       → home IP               │
-│    keycloak.devoverflow.org  → home IP               │
-│    devoverflow.org           → home IP (static)      │
-└───────────────────────────────┬───────────────────────┘
-                                │ HTTPS → origin (home public IP :443)
-                                ▼
-┌───────────────────────────────────────────────────────┐
-│  HOME ROUTER                                          │
-│  Port forwarding: 443 → helios:443                   │
-└───────────────────────────────┬───────────────────────┘
-                                │
-                                ▼
-┌──────────────────────────────────────────────────────────────────┐
-│  KUBERNETES CLUSTER (K3s on helios)                              │
-│                                                                  │
-│  ┌──────────────────────────────────────────────────────────┐    │
-│  │  NGINX INGRESS (namespace: ingress)                      │    │
-│  │  • TLS termination (Cloudflare Origin Certificate)        │    │
-│  │  • Host-based routing                                    │    │
-│  │  • Path-based routing + rewrite                         │    │
-│  └────────────────────────────┬─────────────────────────────┘    │
-│                               │                                  │
-│          ┌────────────────────┼────────────────────┐             │
-│          ▼                    ▼                    ▼             │
-│  ┌──────────────┐  ┌──────────────────┐  ┌──────────────────┐   │
-│  │ apps-staging │  │ apps-production  │  │ infra-production │   │
-│  │              │  │                  │  │                  │   │
-│  │ question-svc │  │ question-svc     │  │ keycloak         │   │
-│  │ search-svc   │  │ search-svc       │  │ postgres         │   │
-│  │ profile-svc  │  │ profile-svc      │  │ rabbitmq         │   │
-│  │ stats-svc    │  │ stats-svc        │  │ typesense        │   │
-│  │ vote-svc     │  │ vote-svc         │  └──────────────────┘   │
-│  │ estimation-svc│  │ estimation-svc  │                         │
-│  │ webapp       │  │ webapp           │                         │
-│  │ data-seeder  │  │                  │                         │
-│  └──────────────┘  └──────────────────┘                         │
-└──────────────────────────────────────────────────────────────────┘
+Browser
+  → Cloudflare edge      proxied DNS, WAF, DDoS, Universal SSL
+  → home router          port 443 forwarded to helios
+  → NGINX Ingress        TLS with the Cloudflare Origin Certificate; host and path routing
+  → webapp or service    plain HTTP inside the cluster
 ```
 
----
+Cloudflare runs in Full (Strict) mode, so the origin must present a valid certificate.
 
-## DDNS Flow
+## Ingress Routing
 
-Home internet has a dynamic IP. Three DDNS containers in `kube-system` keep Cloudflare updated every 5 minutes.
+Staging routes are on `staging.devoverflow.org`. Production uses the same paths on `devoverflow.org` and `www.devoverflow.org`.
 
-```
-┌────────────────────┐  ┌─────────────────────┐  ┌──────────────────────┐
-│ cloudflare-ddns-   │  │ cloudflare-ddns-    │  │ cloudflare-ddns-     │
-│ www                │  │ staging             │  │ keycloak             │
-│ SUBDOMAIN=www      │  │ SUBDOMAIN=staging   │  │ SUBDOMAIN=keycloak   │
-│ PROXIED=true       │  │ PROXIED=true        │  │ PROXIED=true         │
-└────────┬───────────┘  └─────────┬───────────┘  └──────────┬───────────┘
-         └─────────────────────────┼──────────────────────────┘
-                                   │ 1. Get current public IP
-                                   │ 2. Compare with DNS record
-                                   │ 3. PATCH if different
-                                   ▼
-                    ┌──────────────────────────────┐
-                    │  Cloudflare API              │
-                    │  PATCH /zones/{id}/dns_records│
-                    │  {"content": "<home-ip>",    │
-                    │   "proxied": true}            │
-                    └──────────────────────────────┘
-```
+| Path | Rewrite | Backend |
+|---|---|---|
+| `/api/questions/*` | `/questions/*` | question-svc:8080 |
+| `/api/tags/*` | `/tags/*` | question-svc:8080 |
+| `/api/search/*` | `/search/*` | search-svc:8080 |
+| `/api/profiles/*` | `/profiles/*` | profile-svc:8080 |
+| `/api/stats/*` | `/stats/*` | stats-svc:8080 |
+| `/api/votes/*` | `/votes/*` | vote-svc:8080 |
+| `/api/estimation/rooms/{id}/ws` | `/estimation/rooms/{id}/ws` | estimation-svc:8080 (WebSocket) |
+| `/api/notifications/*` | `/notifications/*` | notification-svc:8080 |
+| `/api/auth` | none | overflow-webapp:3000 |
+| `/` | none | overflow-webapp:3000 |
 
----
+Only the WebSocket path of estimation-svc is exposed. Other `/api/estimation/*` requests fall through to the webapp.
 
-## SSL/TLS
+## Service Communication
 
-**Cloudflare Full (Strict)** — HTTPS all the way from browser to origin:
+**Webapp to backend (synchronous).** The Next.js server calls services by cluster DNS, for example `question-svc.apps-staging.svc.cluster.local:8080`, with `Authorization: Bearer <token>`. The webapp calls notification-svc with an `X-Api-Key` header for server-to-server sends.
 
-```
-Browser ──HTTPS──▶ Cloudflare edge ──HTTPS──▶ NGINX Ingress ──HTTP──▶ pods
-                   (Universal SSL)    (Origin Cert)
-```
+**Service to service (asynchronous).** Services publish and consume domain events over RabbitMQ through Wolverine. Each environment has its own vhost. The event list is in the [README](../README.md#event-flow).
 
-- **Cloudflare ↔ browser**: Cloudflare Universal SSL (automatic, no config needed)
-- **Cloudflare ↔ NGINX**: Cloudflare Origin Certificate — a long-lived cert (up to 15 years) issued by Cloudflare, trusted by Cloudflare but not by browsers directly. Stored as `cloudflare-origin` Kubernetes TLS secret.
+**Services to Keycloak.** Services validate JWTs against Keycloak's internal URL. Browsers use the public issuer at `https://keycloak.devoverflow.org`.
 
-**How the secret gets to app namespaces:**
-```
-infrastructure-helios/terraform/certs/origin.crt + origin.key
-  → kubernetes_secret_v1 "cloudflare-origin" in infra-production
-      → overflow/terraform copies it to apps-staging and apps-production
-          → ingresses reference secretName: cloudflare-origin
-```
+**Services to telemetry.** Services send OTLP to `grafana-alloy.monitoring.svc.cluster.local` (gRPC 4317, HTTP 4318). Alloy forwards to Grafana Cloud.
 
-Origin Certs issued by Cloudflare are valid for up to 15 years.
+## Shared Dependencies
 
+Both environments use the same shared instances in `infra-production`, isolated by database, vhost, realm, and collection prefix.
 
+| Dependency | Address | Staging | Production |
+|---|---|---|---|
+| PostgreSQL | `postgres.infra-production.svc.cluster.local:5432` | `staging_questions`, `staging_profiles`, `staging_votes`, `staging_stats`, `staging_estimations` | `production_*` (same names) |
+| RabbitMQ | `rabbitmq.infra-production.svc.cluster.local:5672` | vhost `overflow-staging` | vhost `overflow-production` |
+| Typesense | `typesense.infra-production.svc.cluster.local:8108` | `staging_overflow_*` collections | `production_overflow_*` collections |
+| Keycloak | `keycloak.infra-production.svc.cluster.local:8080` | realm `overflow-staging` | realm `overflow` |
+| Ollama | `ollama.infra-production.svc.cluster.local:11434` | shared | shared |
 
-## Internal Service Communication
+## Injected Connection Settings
 
-### Synchronous (HTTP/REST)
+Terraform writes these into the `overflow-infra-config` ConfigMap in each app namespace. Infisical values override them when both define a key (see [INFISICAL_SETUP.md](./INFISICAL_SETUP.md#net-services--how-secrets-are-consumed)).
 
-```
-webapp (Next.js)
-  │ server-side fetch + Authorization: Bearer {token}
-  │
-  ├──▶ question-svc.apps-staging.svc.cluster.local:8080
-  ├──▶ search-svc.apps-staging.svc.cluster.local:8080
-  ├──▶ profile-svc.apps-staging.svc.cluster.local:8080
-  ├──▶ stats-svc.apps-staging.svc.cluster.local:8080
-  ├──▶ vote-svc.apps-staging.svc.cluster.local:8080
-  └──▶ estimation-svc.apps-staging.svc.cluster.local:8080
-```
+| Key | Purpose |
+|---|---|
+| `CONNECTION_STRINGS__QUESTION_DB`, `…PROFILE_DB`, `…VOTE_DB`, `…STAT_DB`, `…ESTIMATION_DB` | Per-service PostgreSQL databases |
+| `CONNECTION_STRINGS__MESSAGING` | RabbitMQ with the environment vhost |
+| `TYPESENSE_OPTIONS__CONNECTION_URL` | Typesense endpoint |
+| `KEYCLOAK_OPTIONS__URL`, `KEYCLOAK_OPTIONS__REALM` | Keycloak endpoint and realm |
+| `EnvironmentVariables__Values__OTEL_EXPORTER_OTLP_ENDPOINT` | Grafana Alloy HTTP endpoint |
 
-### Asynchronous (RabbitMQ / Wolverine)
+Passwords are embedded in the connection strings. Do not copy live values into docs or tickets.
 
-```
-question-svc ──▶ QuestionCreated ──▶ RabbitMQ
-                                      vhost: overflow-staging
-                                           │
-               ┌───────────────────────────┤
-               ▼                           ▼
-          search-svc                  stats-svc
-       (index Typesense)          (update counts)
+## DNS and TLS
 
-vote-svc ──▶ VoteCasted / UserReputationChanged ──▶ RabbitMQ
-                                                         │
-               ┌─────────────────────────────────────────┼──────────┐
-               ▼                                         ▼          ▼
-          profile-svc                               stats-svc  question-svc
-       (update reputation)                       (top users)  (vote count)
-```
-
-**Events:** `QuestionCreated` · `QuestionUpdated` · `QuestionDeleted` ·
-`AnswerCountUpdated` · `AnswerAccepted` · `VoteCasted` · `UserReputationChanged`
-
----
-
-## Database Connections
-
-Both `apps-staging` and `apps-production` connect to the **same shared** infra-production instance,
-isolated by separate databases and RabbitMQ vhosts.
-
-```
-apps-staging ──────┐
-                   ├──▶ postgres.infra-production.svc.cluster.local:5432
-apps-production ───┘         │
-                             ├─ staging_questions   staging_profiles
-                             ├─ staging_votes       staging_stats
-                             ├─ staging_estimations
-                             ├─ production_questions production_profiles
-                             ├─ production_votes    production_stats
-                             └─ production_estimations
-
-apps-staging ──────┐
-                   ├──▶ rabbitmq.infra-production.svc.cluster.local:5672
-apps-production ───┘         │
-                             ├─ vhost: overflow-staging
-                             └─ vhost: overflow-production
-
-apps-staging ──────┐
-                   ├──▶ typesense.infra-production.svc.cluster.local:8108
-apps-production ───┘         │
-                             ├─ collection prefix: staging_*
-                             └─ collection prefix: production_*
-
-all namespaces ────────────▶ keycloak.infra-production.svc.cluster.local:8080
-                                  ├─ realm: overflow-staging
-                                  └─ realm: overflow (production)
-```
-
----
-
-## Monitoring & Observability
-
-```
-┌─────────────────────────────────────────────────────────┐
-│  .NET services  ──── OTLP gRPC (:4317) ────┐            │
-│  node-exporter  ──── Prometheus scrape ────┼──▶ GRAFANA │
-│  kube-state-metrics ─ Prometheus scrape ───┘    ALLOY   │
-│                              │                          │
-│                              │ pod logs collection      │
-└──────────────────────────────┼──────────────────────────┘
-                               │ Remote Write (HTTPS)
-                               ▼
-                    ┌─────────────────────┐
-                    │  GRAFANA CLOUD      │
-                    │  Prometheus (metrics)│
-                    │  Loki (logs)        │
-                    │  Tempo (traces)     │
-                    └─────────────────────┘
-```
-
----
-
-## Connection Strings Reference
-
-```bash
-# PostgreSQL (injected via overflow-infra-config ConfigMap)
-CONNECTION_STRINGS__QUESTION_DB=Host=postgres.infra-production.svc.cluster.local;Port=5432;Database=staging_questions;Username=postgres;Password=xxx
-CONNECTION_STRINGS__PROFILE_DB=Host=postgres.infra-production.svc.cluster.local;Port=5432;Database=staging_profiles;Username=postgres;Password=xxx
-CONNECTION_STRINGS__VOTE_DB=Host=postgres.infra-production.svc.cluster.local;Port=5432;Database=staging_votes;Username=postgres;Password=xxx
-CONNECTION_STRINGS__STAT_DB=Host=postgres.infra-production.svc.cluster.local;Port=5432;Database=staging_stats;Username=postgres;Password=xxx
-CONNECTION_STRINGS__ESTIMATION_DB=Host=postgres.infra-production.svc.cluster.local;Port=5432;Database=staging_estimations;Username=postgres;Password=xxx
-
-# RabbitMQ (injected via overflow-infra-config ConfigMap)
-CONNECTION_STRINGS__MESSAGING=amqp://admin:xxx@rabbitmq.infra-production.svc.cluster.local:5672/overflow-staging
-
-# Typesense (injected via overflow-infra-config ConfigMap)
-TYPESENSE_OPTIONS__CONNECTION_URL=http://typesense.infra-production.svc.cluster.local:8108
-TYPESENSE_OPTIONS__API_KEY=xxx
-
-# Keycloak (injected via overflow-infra-config ConfigMap)
-KEYCLOAK_OPTIONS__URL=http://keycloak.infra-production.svc.cluster.local:8080
-KEYCLOAK_OPTIONS__REALM=overflow-staging
-# Browser-facing (used by NextAuth / frontend):
-AUTH_KEYCLOAK_ISSUER=https://keycloak.devoverflow.org/realms/overflow-staging
-
-# OTLP (injected via overflow-infra-config ConfigMap)
-EnvironmentVariables__Values__OTEL_EXPORTER_OTLP_ENDPOINT=http://grafana-alloy.monitoring.svc.cluster.local:4318
-```
-
+- **DDNS:** three containers in `kube-system` update the `www`, `staging`, and `keycloak` records every 5 minutes. The root `devoverflow.org` record is static.
+- **Origin certificate:** the certificate files live in `infrastructure-helios/terraform/certs/`. infrastructure-helios creates the `cloudflare-origin` secret in `infra-production`. Overflow's Terraform copies it to `apps-staging` and `apps-production`, and the ingresses reference it by `secretName`.

@@ -8,7 +8,7 @@ Upvote and downvote system — publishes vote and reputation events.
 
 |               |                                           |
 |---------------|-------------------------------------------|
-| **Type**      | .NET 10 ASP.NET Core (Minimal API)        |
+| **Type**      | .NET 11 ASP.NET Core (Minimal API)        |
 | **Database**  | PostgreSQL via EF Core (`voteDb`)         |
 | **Messaging** | Wolverine — publishes events via RabbitMQ |
 | **Auth**      | Keycloak JWT                              |

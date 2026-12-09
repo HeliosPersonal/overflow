@@ -8,7 +8,7 @@ Full-text search powered by Typesense — subscribes to question events and keep
 
 |                   |                                               |
 |-------------------|-----------------------------------------------|
-| **Type**          | .NET 10 ASP.NET Core (Minimal API)            |
+| **Type**          | .NET 11 ASP.NET Core (Minimal API)            |
 | **Search engine** | Typesense                                     |
 | **Messaging**     | Wolverine — subscribes to events via RabbitMQ |
 | **Auth**          | None (public read-only endpoints)             |
