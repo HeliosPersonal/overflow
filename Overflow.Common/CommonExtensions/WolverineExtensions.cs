@@ -65,6 +65,10 @@ public static class WolverineExtensions
 
         builder.UseWolverine(opts =>
         {
+            // Wolverine 6 defaults to NotAllowed; handlers here rely on lambda-registered services
+            // (e.g. ITypesenseClient), so keep the pre-6 behavior (service location with a warning).
+            opts.ServiceLocationPolicy = JasperFx.CodeGeneration.Model.ServiceLocationPolicy.AllowedButWarn;
+
             var transport = opts.UseRabbitMqUsingNamedConnection("messaging")
                 .AutoProvision();
 

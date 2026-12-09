@@ -6,11 +6,10 @@ using Overflow.StatsService.Models;
 
 namespace Overflow.StatsService.Projections;
 
-public class TopUsersProjection : EventProjection
+public partial class TopUsersProjection : EventProjection
 {
-    public TopUsersProjection() => ProjectAsync<IEvent<UserReputationChanged>>(Apply);
-
-    private static async Task Apply(IEvent<UserReputationChanged> ev, IDocumentOperations ops, 
+    // Marten discovers Project(TEvent, IDocumentOperations, CancellationToken) by convention.
+    public async Task Project(IEvent<UserReputationChanged> ev, IDocumentOperations ops, 
         CancellationToken ct)
     {
         var day = DateOnly.FromDateTime(ev.Timestamp.UtcDateTime);
