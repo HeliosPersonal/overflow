@@ -10,6 +10,11 @@ namespace Overflow.ChatService.Llm.Catalog;
 /// <summary>All catalog writes and the rules around them (default model, visibility, optimistic concurrency).</summary>
 public sealed class ModelCatalog(ModelsDbContext db, IOptions<ChatServiceOptions> chat, TimeProvider time)
 {
+    /// <summary>True only for optimistic-concurrency and unique-violation failures; other database errors must propagate.</summary>
+    internal static bool IsConflict(DbUpdateException ex) =>
+        ex is DbUpdateConcurrencyException
+        || ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation };
+
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
     public Task<List<CatalogModel>> ListAsync(CancellationToken ct) =>
@@ -121,7 +126,7 @@ public sealed class ModelCatalog(ModelsDbContext db, IOptions<ChatServiceOptions
             await tx.CommitAsync(ct);
             return model;
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsConflict(ex))
         {
             return DomainErrors.ModelConflict;
         }
@@ -146,7 +151,7 @@ public sealed class ModelCatalog(ModelsDbContext db, IOptions<ChatServiceOptions
             await db.SaveChangesAsync(ct);
             return UnitResult.Success<ChatError>();
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsConflict(ex))
         {
             return DomainErrors.ModelConflict;
         }
@@ -166,7 +171,7 @@ public sealed class ModelCatalog(ModelsDbContext db, IOptions<ChatServiceOptions
             await db.SaveChangesAsync(ct);
             return model;
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsConflict(ex))
         {
             // Concurrent write (including DbUpdateConcurrencyException) or a second default racing in.
             return DomainErrors.ModelConflict;
