@@ -16,6 +16,7 @@ public static class CatalogRegistration
         services.AddSingleton<ModelSnapshotRefresher>();
         services.AddHostedService(sp => sp.GetRequiredService<ModelSnapshotRefresher>());
         services.AddSingleton<IModelSnapshotRefresh>(sp => sp.GetRequiredService<ModelSnapshotRefresher>());
+        services.AddScoped<ModelCatalog>();
         return services;
     }
 

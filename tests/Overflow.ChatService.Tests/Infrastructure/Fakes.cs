@@ -184,3 +184,14 @@ public sealed class FakeSearchSessionFactory : ISearchSessionFactory
     public SearchSession Create(string userId) =>
         new(Provider, Quota, new SearchOptions { Url = "http://searxng:8080" }, userId);
 }
+
+public sealed class FakeSnapshotRefresh : Overflow.ChatService.Llm.Catalog.IModelSnapshotRefresh
+{
+    public int Calls { get; private set; }
+
+    public Task RefreshAsync(CancellationToken ct)
+    {
+        Calls++;
+        return Task.CompletedTask;
+    }
+}
