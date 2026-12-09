@@ -79,7 +79,11 @@ Scope: ChatService + webapp chat + AppHost/k8s. First tool is `web_search`; the 
 - Redis quota tests are Docker-gated and will be flagged as skipped when Docker is unavailable.
 - Manual check against a real Ollama 7–14B model with `webSearch: true`, since fake clients cannot validate real tool-calling behaviour.
 
-## Open items to settle in the plan
+## Decisions taken in the implementation plan
 
-- Which 7–14B model becomes the `SupportsTools` default (must be pulled into Ollama in all environments, including the shared one in `infra-production`).
-- Exact values for `Search:TimeoutSeconds` and `Search:DailyLimit`.
+See `docs/superpowers/plans/2026-12-09-chat-web-search.md`, section "Decisions made at plan time":
+
+- Tools model: `qwen3:8b` (must be pulled into every Ollama, including the shared one in `infra-production`).
+- `Search:TimeoutSeconds` = 8, `Search:DailyLimit` = 50.
+- `Message.SearchQueries` is a native `text[]` column (not jsonb); `Sources` is jsonb.
+- SearXNG keeps its default engine set; the signing key is supplied via the `SEARXNG_SECRET` environment variable, never stored in the repo.
