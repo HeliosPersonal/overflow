@@ -10,6 +10,6 @@ public class GetModelsHandler(IModelRegistry models) : IRequestHandler<GetModels
 {
     public Task<IReadOnlyList<ModelDto>> Handle(GetModelsQuery request, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<ModelDto>>(models.Models
-            .Select(m => new ModelDto(m.Id, m.DisplayName, m.Provider, m.ContextWindow, m.Id == models.DefaultModelId))
+            .Select(m => new ModelDto(m.Id, m.DisplayName, m.Provider, m.ContextWindow, m.Id == models.DefaultModelId, m.SupportsTools))
             .ToList());
 }

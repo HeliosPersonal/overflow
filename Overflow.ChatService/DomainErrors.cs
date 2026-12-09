@@ -8,6 +8,7 @@ public static class DomainErrors
 {
     public static readonly ChatError TopicNotFound = new(ChatErrorKind.NotFound, "topic_not_found", "Topic not found.");
     public static readonly ChatError MessageNotFound = new(ChatErrorKind.NotFound, "message_not_found", "Message not found.");
+    public static readonly ChatError ToolsNotSupported = new(ChatErrorKind.Validation, "tools_not_supported", "This model cannot use web search.");
     public static readonly ChatError UnknownModel = new(ChatErrorKind.Validation, "unknown_model", "Unknown model.");
     public static readonly ChatError ContentRequired = new(ChatErrorKind.Validation, "content_required", "Message cannot be empty.");
     public static readonly ChatError ContentTooLong = new(ChatErrorKind.Validation, "content_too_long", "Message is too long.");

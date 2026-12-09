@@ -20,6 +20,9 @@ export default function ChatWindow({topic, models, messages, userId}: {topic: Ch
 
     const [modelId, setModelId] = useState(() =>
         resolveModelId({models, topicDefaultId: topic.defaultModelId, stored: readStoredModel()}) ?? "");
+    const supportsTools = models.find(m => m.id === modelId)?.supportsTools === true;
+    const webSearchOn = useChatStore(s => s.webSearch);
+    const webSearch = webSearchOn && supportsTools;
     const [seed, setSeed] = useState({text: "", nonce: 0});
 
     // Persisted copy arrived (after router.refresh): drop the optimistic draft.
@@ -35,7 +38,7 @@ export default function ChatWindow({topic, models, messages, userId}: {topic: Ch
         const timer = setTimeout(() => {
             const pending = useChatStore.getState().takePendingStart(topicId);
             if (!pending) return;
-            void send(pending.content, pending.modelId, {isFirstExchange: true}).then(({started}) => {
+            void send(pending.content, pending.modelId, {isFirstExchange: true, webSearch: pending.webSearch}).then(({started}) => {
                 if (!started) setSeed(s => ({text: pending.content, nonce: s.nonce + 1})); // spec §5.4: keep the text
             });
         }, 0);
@@ -55,7 +58,7 @@ export default function ChatWindow({topic, models, messages, userId}: {topic: Ch
                 topicId={topicId}
                 messages={messages}
                 models={models}
-                onRegenerate={(userMessageId) => void regenerate(userMessageId, modelId)}
+                onRegenerate={(userMessageId) => void regenerate(userMessageId, modelId, webSearch)}
             />
             <div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-4">
                 {error?.kind === "guest" && <ChatGuestBanner userId={userId}/>}
@@ -65,9 +68,10 @@ export default function ChatWindow({topic, models, messages, userId}: {topic: Ch
                     models={models}
                     modelId={modelId}
                     onModelChange={onModelChange}
+                    supportsTools={supportsTools}
                     isStreaming={status === "streaming"}
                     onStop={stop}
-                    onSend={(text, clear) => void send(text, modelId, {onAccepted: clear, isFirstExchange: messages.length === 0})}
+                    onSend={(text, clear) => void send(text, modelId, {onAccepted: clear, isFirstExchange: messages.length === 0, webSearch})}
                 />
             </div>
         </div>

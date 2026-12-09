@@ -16,6 +16,8 @@ export default function NewChat({models, userId}: {models: ChatModel[]; userId?:
     const router = useRouter();
     const queueStart = useChatStore(s => s.queueStart);
     const [modelId, setModelId] = useState(() => resolveModelId({models, stored: readStoredModel()}) ?? "");
+    const supportsTools = models.find(m => m.id === modelId)?.supportsTools === true;
+    const webSearchOn = useChatStore(s => s.webSearch);
     const [guestError, setGuestError] = useState<ChatErrorInfo | null>(null);
 
     // Guards against double-submit (Enter twice / click during the round trip) creating duplicate topics.
@@ -45,7 +47,7 @@ export default function NewChat({models, userId}: {models: ChatModel[]; userId?:
             return; // composer text is preserved
         }
         clear();
-        queueStart({topicId: data.id, content: text, modelId});
+        queueStart({topicId: data.id, content: text, modelId, webSearch: webSearchOn && supportsTools});
         router.replace(`/chat/${data.id}`); // stays "sending" until the route swaps this component out
     }
 
@@ -65,6 +67,7 @@ export default function NewChat({models, userId}: {models: ChatModel[]; userId?:
                 modelId={modelId}
                 onModelChange={(id) => { setModelId(id); writeStoredModel(id); }}
                 onSend={onSend}
+                supportsTools={supportsTools}
                 busy={sending}
                 autoFocus
             />

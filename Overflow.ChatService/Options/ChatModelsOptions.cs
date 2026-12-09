@@ -17,6 +17,8 @@ public sealed class ChatModelOptions
     [Required] public string Provider { get; set; } = "";
     [Required] public string DisplayName { get; set; } = "";
     [Range(512, 2_000_000)] public int ContextWindow { get; set; }
+    /// <summary>True when the model reliably supports tool calling (required for web search).</summary>
+    public bool SupportsTools { get; set; }
 }
 
 public static class ChatProviders

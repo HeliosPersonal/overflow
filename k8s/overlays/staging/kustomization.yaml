@@ -40,6 +40,7 @@ resources:
   - ../../base/profile-svc       # User profiles
   - ../../base/stats-svc         # Statistics aggregation service
   - ../../base/chat-svc          # LLM chat topics (SSE)
+  - ../../base/searxng           # Internal web search for chat-svc (no ingress)
   - ../../base/estimation-svc    # Planning Poker estimation rooms
   - ../../base/notification-svc  # Notification dispatch (email, Telegram, etc.)
   - ../../base/overflow-webapp   # Next.js frontend application

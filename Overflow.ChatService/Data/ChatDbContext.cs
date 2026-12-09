@@ -41,6 +41,8 @@ public class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbContext(
             e.Property(m => m.Rating).HasConversion<string>().HasMaxLength(8).IsConcurrencyToken();
             e.Property(m => m.ModelId).HasMaxLength(100);
 
+            e.OwnsMany(m => m.Sources, s => s.ToJson());
+
             e.HasIndex(m => new { m.TopicId, m.CreatedAt });
 
             e.HasGeneratedTsVectorColumn(m => m.SearchVector, SearchConfig, m => new { m.Content })

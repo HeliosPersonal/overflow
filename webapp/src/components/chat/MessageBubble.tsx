@@ -4,6 +4,7 @@ import {useState} from "react";
 import {Chip, Spinner} from "@heroui/react";
 import {Check, ChevronLeft, ChevronRight, Copy, RotateCw} from "lucide-react";
 import MarkdownContent from "@/components/chat/MarkdownContent";
+import {SearchProgress, SourcesList} from "@/components/chat/SearchSources";
 import RatingButtons from "@/components/chat/RatingButtons";
 import {Button} from "@/components/ui/Button";
 import {Surface} from "@/components/ui/Surface";
@@ -11,6 +12,7 @@ import {useDelayedFlag} from "@/lib/hooks/useDelayedFlag";
 import {addToast} from "@/lib/toast";
 import {clampVariantIndex} from "@/lib/chat/turns";
 import type {ChatErrorInfo} from "@/lib/chat/errors";
+import type {SearchStep} from "@/lib/chat/streamReducer";
 import type {ChatMessage} from "@/lib/types/chat";
 
 export function UserBubble({text}: {text: string}) {
@@ -57,6 +59,7 @@ export function AssistantMessage({userMessageId, variants, modelNames, canRegene
         <div className="flex max-w-3xl flex-col gap-1.5">
             <Surface level={2} className="px-4 py-3">
                 {msg.content ? <MarkdownContent content={msg.content}/> : <p className="text-sm italic text-foreground-500">No content.</p>}
+                <SourcesList sources={msg.sources} queries={msg.searchQueries}/>
                 {interrupted && (
                     <Chip size="sm" variant="soft" color="warning" className="mt-2">
                         {msg.status === "stopped" ? "Stopped" : "Interrupted"}
@@ -90,8 +93,9 @@ export function AssistantMessage({userMessageId, variants, modelNames, canRegene
     );
 }
 
-export function AssistantDraft({text, waitingFirstDelta, interrupted, error, canRetry, onRetry}: {
+export function AssistantDraft({text, searches, waitingFirstDelta, interrupted, error, canRetry, onRetry}: {
     text: string;
+    searches: SearchStep[];
     waitingFirstDelta: boolean;
     interrupted: boolean;
     error: ChatErrorInfo | null;
@@ -100,14 +104,17 @@ export function AssistantDraft({text, waitingFirstDelta, interrupted, error, can
 }) {
     // Only explain the cold-start wait when it is actually long; fast replies never show the text.
     const slowStart = useDelayedFlag(waitingFirstDelta, 4000);
+    // A running search already shows its own spinner in SearchProgress; avoid a second one.
+    const searchRunning = searches.some(step => step.status === "running");
     return (
         <div className="flex max-w-3xl flex-col gap-1.5">
             <Surface level={2} className="px-4 py-3">
+                <SearchProgress steps={searches}/>
                 {text && <MarkdownContent content={text}/>}
-                {waitingFirstDelta && (
+                {waitingFirstDelta && !searchRunning && (
                     <p role="status" className="flex items-center gap-2 text-sm text-foreground-500">
                         <Spinner size="sm" className="motion-reduce:animate-none"/>
-                        {slowStart && " Model is loading — the first reply can take a minute…"}
+                        {slowStart && searches.length === 0 && " Model is loading — the first reply can take a minute…"}
                     </p>
                 )}
                 {interrupted && (

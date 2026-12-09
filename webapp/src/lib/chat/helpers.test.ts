@@ -8,7 +8,8 @@ import type {ChatMessage, ChatModel, ChatTopic} from "@/lib/types/chat";
 
 const msg = (over: Partial<ChatMessage>): ChatMessage => ({
     id: "m", role: "user", content: "", modelId: null, status: "completed", rating: null,
-    parentMessageId: null, promptTokens: null, completionTokens: null, createdAt: "2026-12-09T10:00:00Z", ...over,
+    parentMessageId: null, promptTokens: null, completionTokens: null, createdAt: "2026-12-09T10:00:00Z",
+    sources: null, searchQueries: null, ...over,
 });
 const topic = (id: string, updatedAt: string, over: Partial<ChatTopic> = {}): ChatTopic =>
     ({id, title: id, isPinned: false, defaultModelId: "m", updatedAt, ...over});
@@ -81,8 +82,8 @@ describe("local topic list updates", () => {
 
 describe("resolveModelId", () => {
     const models: ChatModel[] = [
-        {id: "a", displayName: "A", provider: "ollama", contextWindow: 1, isDefault: false},
-        {id: "b", displayName: "B", provider: "ollama", contextWindow: 1, isDefault: true},
+        {id: "a", displayName: "A", provider: "ollama", contextWindow: 1, isDefault: false, supportsTools: false},
+        {id: "b", displayName: "B", provider: "ollama", contextWindow: 1, isDefault: true, supportsTools: false},
     ];
     it("prefers topic default, then stored, then server default, then first", () => {
         expect(resolveModelId({models, topicDefaultId: "a", stored: "b"})).toBe("a");

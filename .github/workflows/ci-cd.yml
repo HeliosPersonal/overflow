@@ -322,6 +322,10 @@ jobs:
             --namespace=${{ env.NAMESPACE }} \
             --dry-run=client -o yaml | kubectl apply -f -
 
+      - name: 🔑 Create SearXNG secret (once; value is never changed)
+        run: |
+          kubectl get secret searxng-secret -n "${{ env.NAMESPACE }}" >/dev/null 2>&1 || kubectl create secret generic searxng-secret -n "${{ env.NAMESPACE }}" --from-literal=SEARXNG_SECRET="$(openssl rand -hex 32)" >/dev/null
+
       - name: 🏷️ Update image tags
         working-directory: ./k8s/overlays/${{ env.OVERLAY }}
         run: |
@@ -349,6 +353,7 @@ jobs:
         run: |
           kubectl rollout status deployment/profile-svc -n ${{ env.NAMESPACE }} --timeout=10m
           kubectl rollout status deployment/stats-svc -n ${{ env.NAMESPACE }} --timeout=10m
+          kubectl rollout status deployment/searxng -n ${{ env.NAMESPACE }} --timeout=10m
           kubectl rollout status deployment/chat-svc -n ${{ env.NAMESPACE }} --timeout=10m
           kubectl rollout status deployment/estimation-svc -n ${{ env.NAMESPACE }} --timeout=10m
           kubectl rollout status deployment/notification-svc -n ${{ env.NAMESPACE }} --timeout=10m
@@ -362,6 +367,8 @@ jobs:
           kubectl logs -n ${{ env.NAMESPACE }} -l app=profile-svc --tail=30 --prefix=true || true
           echo "=== Logs from stats-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=stats-svc --tail=30 --prefix=true || true
+          echo "=== Logs from searxng ==="
+          kubectl logs -n ${{ env.NAMESPACE }} -l app=searxng --tail=30 --prefix=true || true
           echo "=== Logs from chat-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=chat-svc --tail=30 --prefix=true || true
           echo "=== Logs from estimation-svc ==="
@@ -444,6 +451,10 @@ jobs:
             --namespace=${{ env.NAMESPACE }} \
             --dry-run=client -o yaml | kubectl apply -f -
 
+      - name: 🔑 Create SearXNG secret (once; value is never changed)
+        run: |
+          kubectl get secret searxng-secret -n "${{ env.NAMESPACE }}" >/dev/null 2>&1 || kubectl create secret generic searxng-secret -n "${{ env.NAMESPACE }}" --from-literal=SEARXNG_SECRET="$(openssl rand -hex 32)" >/dev/null
+
       - name: 🏷️ Update image tags
         working-directory: ./k8s/overlays/${{ env.OVERLAY }}
         run: |
@@ -471,6 +482,7 @@ jobs:
         run: |
           kubectl rollout status deployment/profile-svc -n ${{ env.NAMESPACE }} --timeout=8m
           kubectl rollout status deployment/stats-svc -n ${{ env.NAMESPACE }} --timeout=8m
+          kubectl rollout status deployment/searxng -n ${{ env.NAMESPACE }} --timeout=8m
           kubectl rollout status deployment/chat-svc -n ${{ env.NAMESPACE }} --timeout=8m
           kubectl rollout status deployment/estimation-svc -n ${{ env.NAMESPACE }} --timeout=8m
           kubectl rollout status deployment/notification-svc -n ${{ env.NAMESPACE }} --timeout=8m
@@ -484,6 +496,8 @@ jobs:
           kubectl logs -n ${{ env.NAMESPACE }} -l app=profile-svc --tail=30 --prefix=true || true
           echo "=== Logs from stats-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=stats-svc --tail=30 --prefix=true || true
+          echo "=== Logs from searxng ==="
+          kubectl logs -n ${{ env.NAMESPACE }} -l app=searxng --tail=30 --prefix=true || true
           echo "=== Logs from chat-svc ==="
           kubectl logs -n ${{ env.NAMESPACE }} -l app=chat-svc --tail=30 --prefix=true || true
           echo "=== Logs from estimation-svc ==="

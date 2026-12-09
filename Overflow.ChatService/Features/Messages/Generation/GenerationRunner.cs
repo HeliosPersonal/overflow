@@ -44,6 +44,7 @@ public sealed class GenerationRunner(
         string? errorCode = null;
         string? errorMessage = null;
         var persisted = false;
+        var toolCalls = new ToolCallTracker();
 
         using var ttftCts = new CancellationTokenSource(TimeSpan.FromSeconds(opts.TtftTimeoutSeconds), time);
         using var totalCts = new CancellationTokenSource(TimeSpan.FromSeconds(opts.TotalTimeoutSeconds), time);
@@ -57,6 +58,10 @@ public sealed class GenerationRunner(
             {
                 client = models.GetClient(request.ModelId);
                 chatOptions = models.CreateOptions(request.ModelId, opts.MaxOutputTokens);
+                if (request.Search is not null)
+                {
+                    chatOptions.Tools = [request.Search.Tool];
+                }
             }
             catch (Exception ex)
             {
@@ -75,6 +80,7 @@ public sealed class GenerationRunner(
             while (stream is not null)
             {
                 string? delta;
+                var toolEvents = new List<ChatStreamEvent>();
                 try
                 {
                     if (!await stream.MoveNextAsync())
@@ -84,9 +90,28 @@ public sealed class GenerationRunner(
 
                     foreach (var content in stream.Current.Contents)
                     {
-                        if (content is UsageContent u)
+                        switch (content)
                         {
-                            usage = u.Details;
+                            case UsageContent u:
+                                // One usage chunk per model pass; a tool round has several.
+                                usage = Accumulate(usage, u.Details);
+                                break;
+                            case FunctionCallContent call:
+                                // A tool round delays the first token (search + a second model pass).
+                                ttftCts.CancelAfter(Timeout.InfiniteTimeSpan);
+                                toolEvents.Add(ChatStreamEvent.ToolStart(toolCalls.Start(call.CallId), call.Name, QueryOf(call)));
+                                break;
+                            case FunctionResultContent result:
+                                // Every tool_start needs exactly one tool_end; a result with no recorded search
+                                // (unknown tool, unbindable arguments) is a failed call with no sources.
+                                var (eventId, ordinal) = toolCalls.Finish(result.CallId);
+                                // The second model pass starts now: its first token is bound by the TTFT timeout again.
+                                ttftCts.CancelAfter(TimeSpan.FromSeconds(opts.TtftTimeoutSeconds));
+                                toolEvents.Add(request.Search is { } search && search.TryGetCallById(result.CallId, ordinal, out var finished)
+                                    ? ChatStreamEvent.ToolEnd(eventId, finished.Results, finished.Failed)
+                                    : ChatStreamEvent.ToolEnd(eventId, [], failed: true));
+
+                                break;
                         }
                     }
 
@@ -114,16 +139,19 @@ public sealed class GenerationRunner(
                     break;
                 }
 
+                foreach (var toolEvent in toolEvents)
+                {
+                    yield return toolEvent;
+                }
+
                 if (string.IsNullOrEmpty(delta))
                 {
                     continue;
                 }
 
-                if (firstTokenAt is null)
-                {
-                    firstTokenAt = time.GetTimestamp();
-                    ttftCts.CancelAfter(Timeout.InfiniteTimeSpan);
-                }
+                // Any text means the model is alive; disarm the (possibly re-armed) TTFT timer.
+                ttftCts.CancelAfter(Timeout.InfiniteTimeSpan);
+                firstTokenAt ??= time.GetTimestamp();
 
                 text.Append(delta);
                 yield return ChatStreamEvent.Delta(delta);
@@ -172,6 +200,54 @@ public sealed class GenerationRunner(
         }
     }
 
+    /// <summary>
+    /// Owns the ids sent to the client in tool_start/tool_end. Provider call ids are not trustworthy (OllamaSharp may
+    /// yield empty ones, other providers duplicates), so every call gets a runner-generated unique non-empty id.
+    /// A result is paired with the oldest unfinished call carrying the same provider id (FIFO); calls without a
+    /// provider id share one FIFO queue, i.e. they pair positionally. A result that matches no open call (should not
+    /// happen) still gets a fresh id so the event stays well-formed.
+    /// </summary>
+    private sealed class ToolCallTracker
+    {
+        private readonly Dictionary<string, Queue<string>> _open = [];
+        private readonly Dictionary<string, int> _finished = [];
+        private int _next;
+
+        public string Start(string? providerId)
+        {
+            var key = providerId ?? "";
+            var id = $"tool-{++_next}";
+            if (!_open.TryGetValue(key, out var queue))
+            {
+                _open[key] = queue = new Queue<string>();
+            }
+
+            queue.Enqueue(id);
+            return id;
+        }
+
+        /// <summary>Returns our id and the zero-based ordinal of this result among results sharing its provider id.</summary>
+        public (string Id, int Ordinal) Finish(string? providerId)
+        {
+            var key = providerId ?? "";
+            var ordinal = _finished.GetValueOrDefault(key);
+            _finished[key] = ordinal + 1;
+            var id = _open.TryGetValue(key, out var queue) && queue.TryDequeue(out var open) ? open : $"tool-{++_next}";
+            return (id, ordinal);
+        }
+    }
+
+    private static UsageDetails Accumulate(UsageDetails? total, UsageDetails next) => new()
+    {
+        InputTokenCount = Sum(total?.InputTokenCount, next.InputTokenCount),
+        OutputTokenCount = Sum(total?.OutputTokenCount, next.OutputTokenCount),
+    };
+
+    private static long? Sum(long? a, long? b) => a is null ? b : b is null ? a : a + b;
+
+    private static string QueryOf(FunctionCallContent call) =>
+        call.Arguments is not null && call.Arguments.TryGetValue("query", out var q) ? q?.ToString() ?? "" : "";
+
     private readonly record struct Outcome(int PromptTokens, int CompletionTokens, bool Estimated, int LatencyMs, int? TtftMs);
 
     /// <summary>Atomically stores the assistant message (if any text) and publishes ChatMessageCompleted. Never uses the request token.</summary>
@@ -192,6 +268,17 @@ public sealed class GenerationRunner(
             return null;
         }
 
+        List<MessageSource>? sources = null;
+        List<string>? queries = null;
+        if (request.Search is { Calls.Count: > 0 } search)
+        {
+            queries = [.. search.Calls.Select(c => c.Query)];
+            if (search.Sources.Count > 0)
+            {
+                sources = [.. search.Sources.Select(s => new MessageSource { Title = s.Title, Url = s.Url, Snippet = s.Snippet })];
+            }
+        }
+
         topic.UpdatedAt = now;
         if (content.Length > 0)
         {
@@ -209,6 +296,8 @@ public sealed class GenerationRunner(
                 LatencyMs = latencyMs,
                 TtftMs = ttftMs,
                 ParentMessageId = request.UserMessageId,
+                Sources = sources,
+                SearchQueries = queries,
                 CreatedAt = now,
             });
         }

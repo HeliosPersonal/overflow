@@ -19,6 +19,10 @@ public class Message
     public ChatRating? Rating { get; set; }
     /// <summary>For assistant messages: the user message this answers. Regenerations share it.</summary>
     public Guid? ParentMessageId { get; set; }
+    /// <summary>Web sources used for this reply, in citation order (jsonb). Null when no search was performed.</summary>
+    public List<MessageSource>? Sources { get; set; }
+    /// <summary>Queries the model sent to web_search (text[]). Null when no search was performed.</summary>
+    public List<string>? SearchQueries { get; set; }
     public DateTime CreatedAt { get; set; }
     public NpgsqlTsVector SearchVector { get; set; } = null!;
 }
