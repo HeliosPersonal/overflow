@@ -36,7 +36,7 @@ Backend test pattern: `dotnet test tests/Overflow.ChatService.Tests --filter "Fu
 
 ## Differences from the spec (decided while planning)
 
-- Database addresses come from the Terraform-managed ConfigMap `overflow-infra-config` (key `CONNECTION_STRINGS__MODELS_DB`), not from Infisical. The same database is referenced from both namespaces.
+- Database addresses come from the Terraform-managed ConfigMap `overflow-infra-config`, not from Infisical. The shared catalog uses the ConfigMap key `ConnectionStrings__modelsDb` (ConfigMap env vars use the plain env-var provider, so the key must already match ASP.NET Core's `ConnectionStrings:modelsDb`); Infisical `CONNECTION_STRINGS__MODELS_DB` may still override it. The same database is referenced from both namespaces.
 - Model ids can contain `/` and `:` (for example `hf.co/org/model:q4`), so ids are sent in the request body or query string, never as route segments.
 - `GET /chats/admin/models` does not include the "installed" flag or pull status; the webapp joins the three lists (`models`, `ollama/models`, `ollama/pulls`).
 - The seed section is renamed from `ChatModels` to `ChatModelsSeed` (it is only read when the catalog is empty). Deleting that section from the repo is a later follow-up, after the first seed ran in both environments.
@@ -2807,10 +2807,10 @@ Expected: build succeeds.
 ```
 
 - In the `for DB in ...` loop replace the list with `${join(" ", concat(values(local.pg_staging_dbs), values(local.pg_production_dbs), values(local.pg_shared_dbs)))}`.
-- In BOTH ConfigMaps (`overflow_config_staging` and `overflow_config_production`) add, next to the line for the estimation database, an entry built exactly like its neighbours (same prefix expression, same credentials part), for the database `local.pg_shared_dbs.models`:
+- In BOTH ConfigMaps (`overflow_config_staging` and `overflow_config_production`) add, next to the line for the estimation database, an entry built exactly like its neighbours (same prefix expression, same credentials part), for the database `local.pg_shared_dbs.models`. The key is `ConnectionStrings__modelsDb` (not `CONNECTION_STRINGS__MODELS_DB`): ConfigMap env vars are not converted by Infisical's key mapping, so only this spelling resolves to `GetConnectionString("modelsDb")`:
 
 ```hcl
-    "CONNECTION_STRINGS__MODELS_DB" = "${local.postgres_connection_string};Database=${local.pg_shared_dbs.models};Password=${var.pg_password}"
+    "ConnectionStrings__modelsDb" = "${local.postgres_connection_string};Database=${local.pg_shared_dbs.models};Password=${var.pg_password}"
 ```
 
 - Update the header comment line `PostgreSQL → 8 databases (staging + production × 4 services)` to `PostgreSQL → 9 databases (staging + production × 4 services, plus 1 shared model catalog)`.
@@ -2818,10 +2818,10 @@ Expected: build succeeds.
 - [ ] **Step 3: Verify**
 
 Run: `terraform fmt -check -recursive terraform` (if `terraform` is installed; otherwise say it was not available).
-Run: `grep -n "MODELS_DB\|pg_shared_dbs\|shared_chat_models" terraform/*.tf`
-Expected: `pg_shared_dbs` defined once in `data.tf`, used in the trigger, the loop and both ConfigMaps; `MODELS_DB` appears twice (staging, production).
+Run: `grep -n "ConnectionStrings__modelsDb\|pg_shared_dbs\|shared_chat_models" terraform/*.tf`
+Expected: `pg_shared_dbs` defined once in `data.tf`, used in the trigger, the loop and both ConfigMaps; `ConnectionStrings__modelsDb` appears twice as a key (staging, production).
 
-Check how the existing keys map to configuration names, to be sure `CONNECTION_STRINGS__MODELS_DB` resolves to the connection named `modelsDb` exactly like `CONNECTION_STRINGS__CHAT_DB` resolves to `chatDb`: `grep -rn "CONNECTION_STRINGS\|_DB" Overflow.Common --include='*.cs' | head`. If a name-normalisation step exists, confirm `MODELS_DB` → `modelsDb` follows the same rule; if you find the rule differs, STOP and report instead of guessing.
+Check that the key matches the name Program.cs reads: the ConfigMap is injected as plain environment variables, and `ConnectionStrings__modelsDb` becomes `ConnectionStrings:modelsDb`, which is what `GetConnectionString("modelsDb")` reads. Do NOT use `CONNECTION_STRINGS__MODELS_DB` here: it would become `CONNECTION_STRINGS:MODELS_DB` and never be read.
 
 Do NOT run `terraform apply` (CI does it on merge; the DB must exist before the new ChatService version starts, and the pipeline runs terraform before deploy).
 
@@ -3607,7 +3607,7 @@ Expected: everything green. Record the actual counts. **List every skipped test*
 - "Local dev": replace the sentence about pulling the default model so it says: models are managed in the admin page (`/admin/models`); on a fresh local database the catalog is seeded once from `ChatModelsSeed` in `appsettings` (default `qwen3.5:4b`, plus `qwen3:8b` in Development); pull weights from the admin page instead of `docker exec ... ollama pull`. Also update the web-search sentence that says staging/production must add the `qwen3:8b` entry to their appsettings: it is now added from the admin page.
 - Backend section, ChatService bullet: add one sentence: the model catalog lives in `ModelsDbContext` (database `shared_chat_models`, tables `chat_models` and `model_pulls`), `IModelRegistry` serves an in-memory snapshot refreshed every 30 s, admin endpoints are under `/chats/admin/*` (role `admin`); model ids travel in bodies or query strings because they contain `/` and `:`.
 - "EF migrations" bullet: add the second context command `dotnet ef migrations add <Name> --project Overflow.ChatService --context ModelsDbContext --output-dir Data/ModelsMigrations` and the rule: **migrations of the shared `ModelsDbContext` must be additive only** (add columns/tables; never drop, rename or narrow), because staging may run a newer schema than production.
-- Infra section: `shared_chat_models` is created by Terraform and exposed as `CONNECTION_STRINGS__MODELS_DB` in both environments' `overflow-infra-config`.
+- Infra section: `shared_chat_models` is created by Terraform and exposed as `ConnectionStrings__modelsDb` in both environments' `overflow-infra-config`.
 
 - [ ] **Step 3: Manual end-to-end (needs Docker + Ollama; if unavailable say so and do not claim it passed)**
 
@@ -3623,7 +3623,7 @@ Expected: everything green. Record the actual counts. **List every skipped test*
 
 - [ ] **Step 4: Prerequisites for staging/production (report to the owner, do NOT run)**
 
-- Merging triggers CI: the Terraform job creates `shared_chat_models` and adds `CONNECTION_STRINGS__MODELS_DB` to both ConfigMaps before the deploy jobs run. Verify after the first deploy that both ChatService pods start and log "Migration complete for ModelsDbContext".
+- Merging triggers CI: the Terraform job creates `shared_chat_models` and adds `ConnectionStrings__modelsDb` to both ConfigMaps before the deploy jobs run. Verify after the first deploy that both ChatService pods start and log "Migration complete for ModelsDbContext".
 - The first environment to start seeds the empty shared catalog from its own `ChatModelsSeed` (identical in both); afterwards the admin page is the source of truth. Removing `ChatModelsSeed` from the repo is a later follow-up.
 - To enable web search, pull `qwen3:8b` from the admin page and add it with "Supports tool calling".
 

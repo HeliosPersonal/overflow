@@ -87,7 +87,7 @@ Ollama (address from the existing `ChatProviders:Ollama:Url`):
 ## Infrastructure
 
 - Terraform creates `shared_chat_models` (Terraform never drops databases).
-- `CONNECTION_STRINGS__MODELS_DB` is added to the Terraform-managed ConfigMap `overflow-infra-config` of both namespaces (that is where the other database addresses come from, not Infisical) and points at the same database.
+- `ConnectionStrings__modelsDb` is added to the Terraform-managed ConfigMap `overflow-infra-config` of both namespaces (that is where the other database addresses come from, not Infisical) and points at the same database. The key is spelled this way, not `CONNECTION_STRINGS__MODELS_DB`, because ConfigMap env vars use the plain env-var provider and only this spelling maps to `ConnectionStrings:modelsDb`.
 - AppHost gets a local `modelsDb` database and passes the connection string to ChatService.
 - No readiness health check for the shared database: the snapshot refresh logs a warning, and chat stays in rotation on the last good snapshot, when the database is down.
 
