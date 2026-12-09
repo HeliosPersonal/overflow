@@ -12,5 +12,5 @@ public class ModelsController(ISender sender) : ControllerBase
 {
     [HttpGet]
     public async Task<IResult> Get(CancellationToken ct) =>
-        Results.Ok(await sender.Send(new GetModelsQuery(), ct));
+        Results.Ok(await sender.Send(new GetModelsQuery(User.IsInRole("admin")), ct));
 }
