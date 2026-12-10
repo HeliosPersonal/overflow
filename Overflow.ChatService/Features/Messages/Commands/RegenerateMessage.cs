@@ -6,12 +6,13 @@ using Overflow.ChatService.Data;
 using Overflow.ChatService.Features.Messages.Generation;
 using Overflow.ChatService.Infrastructure;
 using Overflow.ChatService.Llm;
+using Overflow.ChatService.Llm.Search;
 using Overflow.ChatService.Models;
 using Overflow.ChatService.Options;
 
 namespace Overflow.ChatService.Features.Messages.Commands;
 
-public record RegenerateMessageCommand(string UserId, Guid TopicId, Guid UserMessageId, string? ModelId)
+public record RegenerateMessageCommand(string UserId, Guid TopicId, Guid UserMessageId, string? ModelId, bool WebSearch = false, bool IsAdmin = false)
     : ICommand<Result<IAsyncEnumerable<ChatStreamEvent>, ChatError>>;
 
 public class RegenerateMessageHandler(
@@ -20,7 +21,8 @@ public class RegenerateMessageHandler(
     IRateLimiter rateLimiter,
     IGenerationLock generationLock,
     GenerationRunner runner,
-    IOptions<ChatServiceOptions> options) : IRequestHandler<RegenerateMessageCommand, Result<IAsyncEnumerable<ChatStreamEvent>, ChatError>>
+    IOptions<ChatServiceOptions> options,
+    ISearchSessionFactory searchSessions) : IRequestHandler<RegenerateMessageCommand, Result<IAsyncEnumerable<ChatStreamEvent>, ChatError>>
 {
     public async Task<Result<IAsyncEnumerable<ChatStreamEvent>, ChatError>> Handle(
         RegenerateMessageCommand request, CancellationToken cancellationToken)
@@ -33,11 +35,16 @@ public class RegenerateMessageHandler(
             return DomainErrors.TopicNotFound;
         }
 
-        var modelId = request.ModelId ?? topic.DefaultModelId;
-        var model = models.Find(modelId);
+        var modelId = ModelResolution.Resolve(models, request.ModelId, topic.DefaultModelId, request.IsAdmin);
+        var model = models.FindFor(modelId, request.IsAdmin);
         if (model is null)
         {
             return DomainErrors.UnknownModel;
+        }
+
+        if (request.WebSearch && !model.SupportsTools)
+        {
+            return DomainErrors.ToolsNotSupported;
         }
 
         // Lock first so a rejected concurrent request (409) does not burn rate-limit quota, and so the
@@ -85,14 +92,16 @@ public class RegenerateMessageHandler(
             var upToTarget = history
                 .Where(m => m.CreatedAt <= target.CreatedAt && m.ParentMessageId != target.Id)
                 .ToList();
-            var context = ContextBuilder.Build(upToTarget, opts.SystemPrompt, model.ContextWindow, opts.ReserveTokens);
+            var systemPrompt = request.WebSearch ? $"{opts.SystemPrompt}\n\n{WebSearchPrompt.Suffix}" : opts.SystemPrompt;
+            var context = ContextBuilder.Build(upToTarget, systemPrompt, model.ContextWindow, opts.ReserveTokens);
 
             // First exchange = the topic has no assistant reply yet (e.g. the first attempt failed).
             var generation = new GenerationRequest(
                 topic.Id, request.UserId, modelId, target.Id,
                 IsRegenerate: true,
                 IsFirstExchange: history.All(m => m.Role != MessageRole.Assistant),
-                Context: context);
+                Context: context,
+                Search: request.WebSearch ? searchSessions.Create(request.UserId) : null);
 
             return Result.Success<IAsyncEnumerable<ChatStreamEvent>, ChatError>(
                 LeasedStream.Create(lease, once => runner.RunAsync(generation, once, cancellationToken)));

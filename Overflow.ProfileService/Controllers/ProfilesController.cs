@@ -1,4 +1,4 @@
-﻿using CommandFlow;
+using CommandFlow;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Overflow.Common.CommonExtensions;
@@ -43,6 +43,16 @@ public class ProfilesController(ISender sender) : ControllerBase
         var userId = User.GetRequiredUserId();
         var result = await sender.Send(new UpdateThemePreferenceCommand(userId, dto.ThemePreference));
         return result.IsSuccess ? NoContent() : NotFound(result.Error);
+    }
+
+    [HttpPut("timezone")]
+    [Authorize]
+    public async Task<IActionResult> UpdateTimeZone([FromBody] UpdateTimeZoneDto dto)
+    {
+        var userId = User.GetRequiredUserId();
+        var result = await sender.Send(new UpdateTimeZoneCommand(userId, dto.TimeZone));
+        if (result.IsSuccess) return NoContent();
+        return result.Error == DomainErrors.InvalidTimeZone ? BadRequest(result.Error) : NotFound(result.Error);
     }
 
     [HttpGet("me")]

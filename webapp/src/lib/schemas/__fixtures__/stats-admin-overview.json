@@ -1,0 +1,258 @@
+{
+  "days": 30,
+  "daily": [
+    {
+      "date": "2030-12-07",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-08",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-09",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-10",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-11",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-12",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-13",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-14",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-15",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-16",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-17",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-18",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-19",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-20",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-21",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-22",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-23",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-24",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-25",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-26",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-27",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-28",
+      "activeUsers": 1,
+      "messages": 1,
+      "topicsCreated": 1,
+      "promptTokens": 1,
+      "completionTokens": 2
+    },
+    {
+      "date": "2030-12-29",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-30",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2030-12-31",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2031-01-01",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2031-01-02",
+      "activeUsers": 0,
+      "messages": 0,
+      "topicsCreated": 0,
+      "promptTokens": 0,
+      "completionTokens": 0
+    },
+    {
+      "date": "2031-01-03",
+      "activeUsers": 2,
+      "messages": 1,
+      "topicsCreated": 0,
+      "promptTokens": 29,
+      "completionTokens": 30
+    },
+    {
+      "date": "2031-01-04",
+      "activeUsers": 2,
+      "messages": 3,
+      "topicsCreated": 1,
+      "promptTokens": 45,
+      "completionTokens": 67
+    },
+    {
+      "date": "2031-01-05",
+      "activeUsers": 2,
+      "messages": 3,
+      "topicsCreated": 2,
+      "promptTokens": 177,
+      "completionTokens": 325
+    }
+  ],
+  "modelShare": [
+    {
+      "modelId": "qwen3.5:4b",
+      "messages": 5
+    },
+    {
+      "modelId": "qwen3:8b",
+      "messages": 3
+    }
+  ],
+  "totalMessages": 8,
+  "totalTopics": 4,
+  "totalTokens": 676
+}

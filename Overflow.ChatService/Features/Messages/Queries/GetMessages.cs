@@ -21,12 +21,22 @@ public class GetMessagesHandler(ChatDbContext db)
             return DomainErrors.TopicNotFound;
         }
 
-        var messages = await db.Messages.AsNoTracking()
+        var rows = await db.Messages.AsNoTracking()
             .Where(m => m.TopicId == request.TopicId)
             .OrderBy(m => m.CreatedAt)
-            .Select(m => new MessageDto(m.Id, m.Role, m.Content, m.ModelId, m.Status, m.Rating,
-                m.ParentMessageId, m.PromptTokens, m.CompletionTokens, m.CreatedAt))
+            .Select(m => new
+            {
+                m.Id, m.Role, m.Content, m.ModelId, m.Status, m.Rating, m.ParentMessageId,
+                m.PromptTokens, m.CompletionTokens, m.CreatedAt, m.Sources, m.SearchQueries,
+            })
             .ToListAsync(cancellationToken);
+
+        var messages = rows
+            .Select(m => new MessageDto(m.Id, m.Role, m.Content, m.ModelId, m.Status, m.Rating,
+                m.ParentMessageId, m.PromptTokens, m.CompletionTokens, m.CreatedAt,
+                m.Sources?.Select(s => new MessageSourceDto(s.Title, s.Url, s.Snippet)).ToList(),
+                m.SearchQueries))
+            .ToList();
 
         return messages;
     }

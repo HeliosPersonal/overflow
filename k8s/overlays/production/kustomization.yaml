@@ -21,6 +21,7 @@ resources:
   - ../../base/profile-svc
   - ../../base/stats-svc
   - ../../base/chat-svc
+  - ../../base/searxng           # Internal web search for chat-svc (no ingress)
   - ../../base/estimation-svc
   - ../../base/notification-svc
   - ../../base/overflow-webapp

@@ -8,7 +8,7 @@ using Overflow.ChatService.Models;
 
 namespace Overflow.ChatService.Features.Topics.Commands;
 
-public record UpdateTopicCommand(string UserId, Guid TopicId, string? Title, bool? IsPinned, string? DefaultModelId)
+public record UpdateTopicCommand(string UserId, Guid TopicId, string? Title, bool? IsPinned, string? DefaultModelId, bool IsAdmin = false)
     : ICommand<Result<TopicDto, ChatError>>;
 
 public class UpdateTopicHandler(ChatDbContext db, IModelRegistry models, TimeProvider time)
@@ -43,7 +43,7 @@ public class UpdateTopicHandler(ChatDbContext db, IModelRegistry models, TimePro
 
         if (request.DefaultModelId is not null)
         {
-            if (models.Find(request.DefaultModelId) is null)
+            if (models.FindFor(request.DefaultModelId, request.IsAdmin) is null)
             {
                 return DomainErrors.UnknownModel;
             }

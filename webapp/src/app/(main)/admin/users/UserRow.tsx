@@ -8,6 +8,8 @@ import AvatarPicker from "@/components/AvatarPicker";
 import AvatarImage from "@/components/AvatarImage";
 import {Checkbox} from '@/components/ui/Checkbox';
 import {TextInput, TextAreaField} from '@/components/ui/Field';
+import {useTimeZone} from "@/components/TimeZoneProvider";
+import {formatDate} from "@/lib/time/zone";
 import RowActions from "../_components/RowActions";
 import type {UpdateSchema} from "./user-schema";
 
@@ -30,6 +32,7 @@ export default function UserRow({
     profile, isSelected, isEditing, isPending, editForm, editingAvatar, onAvatarChange,
     onToggleSelect, onSubmitEdit, onStartEdit, onCancelEdit, onDelete,
 }: Props) {
+    const zone = useTimeZone();
     const router = useRouter();
     const {errors} = editForm.formState;
     const submit = editForm.handleSubmit(formData => onSubmitEdit(formData, profile.userId));
@@ -114,7 +117,7 @@ export default function UserRow({
             )}
             <td className="px-4 py-3 text-right text-default-500 text-xs">
                 {profile.joinedAt
-                    ? new Date(profile.joinedAt).toLocaleDateString()
+                    ? formatDate(profile.joinedAt, zone)
                     : '—'}
             </td>
             <td className="px-4 py-3">

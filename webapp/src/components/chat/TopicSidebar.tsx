@@ -9,6 +9,7 @@ import {TextInput} from "@/components/ui/Field";
 import TopicItem, {type TopicChange} from "@/components/chat/TopicItem";
 import {listTopics} from "@/lib/actions/chat-actions";
 import {useDebouncedValue} from "@/lib/hooks/useDebouncedValue";
+import {useTimeZone} from "@/components/TimeZoneProvider";
 import {applyDelete, applyPinned, applyRename, groupTopicsByDate, mergeFirstPage, type TopicLists} from "@/lib/chat/topic-list";
 import type {ChatTopic, ChatTopicList} from "@/lib/types/chat";
 
@@ -33,6 +34,7 @@ export default function TopicSidebar({initial, loadFailed = false, onNavigate}: 
 
     // Date groups depend on the local timezone: compute them only after mount so the server-rendered
     // markup (process timezone) never disagrees with the client (hydration mismatch).
+    const zone = useTimeZone();
     const [now, setNow] = useState<Date | null>(null);
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-only client clock (see above)
@@ -142,7 +144,7 @@ export default function TopicSidebar({initial, loadFailed = false, onNavigate}: 
                         {now === null && lists.items.length > 0 && (
                             <ul className="mb-3 flex flex-col gap-0.5">{lists.items.map(renderItem)}</ul>
                         )}
-                        {now !== null && groupTopicsByDate(lists.items, now).map(group => (
+                        {now !== null && groupTopicsByDate(lists.items, now, zone).map(group => (
                             <section key={group.label} className="mb-3">
                                 <h3 className="mb-1 px-3 text-xs font-semibold uppercase tracking-wide text-foreground-500">{group.label}</h3>
                                 <ul className="flex flex-col gap-0.5">{group.topics.map(renderItem)}</ul>

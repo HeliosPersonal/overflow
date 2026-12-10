@@ -21,6 +21,7 @@ var profileDb = postgres.AddDatabase("profileDb");
 var statDb = postgres.AddDatabase("statDb");
 var estimationDb = postgres.AddDatabase("estimationDb");
 var chatDb = postgres.AddDatabase("chatDb");
+var modelsDb = postgres.AddDatabase("modelsDb");
 
 var rabbitmq = builder.AddRabbitMQ("messaging")
     .WithDataVolume("rabbitmq-data")
@@ -40,6 +41,13 @@ var ollama = builder.AddContainer("ollama", "ollama/ollama", "latest")
     .WithHttpEndpoint(port: 11434, targetPort: 11434, name: "ollama");
 
 var ollamaReference = ollama.GetEndpoint("ollama");
+
+var searxng = builder.AddContainer("searxng", "searxng/searxng", "latest")
+    .WithBindMount("./searxng/settings.yml", "/etc/searxng/settings.yml", isReadOnly: true)
+    .WithEnvironment("SEARXNG_SECRET", Guid.NewGuid().ToString("N"))
+    .WithHttpEndpoint(port: 8080, targetPort: 8080, name: "searxng");
+
+var searxngReference = searxng.GetEndpoint("searxng");
 
 var profileService = builder.AddDotnetProject("profile-svc", "../Overflow.ProfileService")
     .WithReference(keycloak)
@@ -77,14 +85,18 @@ var notificationService = builder.AddDotnetProject("notification-svc", "../Overf
 var chatService = builder.AddDotnetProject("chat-svc", "../Overflow.ChatService")
     .WithReference(keycloak)
     .WithReference(chatDb)
+    .WithReference(modelsDb)
     .WithReference(rabbitmq)
     .WithReference(redis, "chat-redis")
     .WithEnvironment("ChatProviders__Ollama__Url", ollamaReference)
+    .WithEnvironment("Search__Url", searxngReference)
     .WaitFor(keycloak)
     .WaitFor(chatDb)
+    .WaitFor(modelsDb)
     .WaitFor(rabbitmq)
     .WaitFor(redis)
-    .WaitFor(ollama);
+    .WaitFor(ollama)
+    .WaitFor(searxng);
 
 var yarp = builder
     .AddYarp("gateway")

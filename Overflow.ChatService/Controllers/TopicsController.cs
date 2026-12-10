@@ -31,7 +31,7 @@ public class TopicsController(ISender sender) : ControllerBase
     [RequestSizeLimit(MaxBodyBytes)]
     public async Task<IResult> Create(CreateTopicDto dto, CancellationToken ct)
     {
-        var result = await sender.Send(new CreateTopicCommand(User.GetRequiredUserId(), dto.ModelId), ct);
+        var result = await sender.Send(new CreateTopicCommand(User.GetRequiredUserId(), dto.ModelId, User.IsInRole("admin")), ct);
         return result.IsSuccess
             ? Results.Created($"/chats/topics/{result.Value.Id}", result.Value)
             : result.Error.ToHttpResult(Response);
@@ -42,7 +42,7 @@ public class TopicsController(ISender sender) : ControllerBase
     public async Task<IResult> Update(Guid topicId, UpdateTopicDto dto, CancellationToken ct)
     {
         var result = await sender.Send(new UpdateTopicCommand(
-            User.GetRequiredUserId(), topicId, dto.Title, dto.IsPinned, dto.DefaultModelId), ct);
+            User.GetRequiredUserId(), topicId, dto.Title, dto.IsPinned, dto.DefaultModelId, User.IsInRole("admin")), ct);
         return result.IsSuccess ? Results.Ok(result.Value) : result.Error.ToHttpResult(Response);
     }
 

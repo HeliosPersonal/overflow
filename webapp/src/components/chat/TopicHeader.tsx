@@ -3,17 +3,12 @@
 import {useState} from "react";
 import {Check, Pencil} from "lucide-react";
 import {TextInput} from "@/components/ui/Field";
-import ModelSelect from "@/components/chat/ModelSelect";
 import {updateTopic} from "@/lib/actions/chat-actions";
 import {errorToast} from "@/lib/toast";
-import type {ChatModel} from "@/lib/types/chat";
 
-export default function TopicHeader({topicId, title, models, modelId, onModelChange}: {
+export default function TopicHeader({topicId, title}: {
     topicId: string;
     title: string;
-    models: ChatModel[];
-    modelId: string;
-    onModelChange: (id: string) => void;
 }) {
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(title);
@@ -45,7 +40,6 @@ export default function TopicHeader({topicId, title, models, modelId, onModelCha
                     </button>
                 </h1>
             )}
-            <ModelSelect models={models} value={modelId} onChange={onModelChange} className="w-36 shrink-0 sm:w-56" onCanvas/>
         </header>
     );
 }

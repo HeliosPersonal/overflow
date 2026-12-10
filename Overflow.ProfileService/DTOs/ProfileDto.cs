@@ -9,4 +9,5 @@ public record ProfileDto(
     string? Description,
     string? AvatarUrl,
     DateTime JoinedAt,
-    ThemePreference ThemePreference);
+    ThemePreference ThemePreference,
+    string? TimeZone = null);

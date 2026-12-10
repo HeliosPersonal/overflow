@@ -12,9 +12,8 @@ function Tile({label, value}: { label: string; value: string }) {
     );
 }
 
-export default function ProfileChatStats({stats}: { stats: MyChatStats }) {
+export default function ProfileChatStats({stats, today}: { stats: MyChatStats; today: string }) {
     const {totals} = stats;
-    const endDate = new Date().toISOString().slice(0, 10);
 
     return (
         <div className="flex flex-col gap-4">
@@ -29,7 +28,7 @@ export default function ProfileChatStats({stats}: { stats: MyChatStats }) {
                         <Tile label="Tokens" value={formatCompact(totals.promptTokens + totals.completionTokens)}/>
                         <Tile label="Favourite model" value={stats.favouriteModel ?? "—"}/>
                     </div>
-                    <ActivityHeatmap daily={stats.daily} endDate={endDate}/>
+                    <ActivityHeatmap daily={stats.daily} endDate={today}/>
                     <p className="text-xs text-foreground-500">
                         {totals.activeDays} active {totals.activeDays === 1 ? "day" : "days"} in the last year
                     </p>

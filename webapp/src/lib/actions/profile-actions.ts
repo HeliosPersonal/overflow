@@ -3,6 +3,8 @@
 import {fetchClient} from "@/lib/fetchClient";
 import {Profile, ThemePreference} from "@/lib/types";
 import {revalidatePath} from "next/cache";
+import {cookies} from "next/headers";
+import {isValidZone, PREFERRED_ZONE_COOKIE} from "@/lib/time/zone";
 import {EditProfileSchema} from "@/lib/schemas/editProfileSchema";
 import {auth} from "@/auth";
 import { createLogger } from "@/lib/logger";
@@ -58,4 +60,25 @@ export async function updateThemePreference(themePreference: ThemePreference) {
 export async function getMyThemePreference(): Promise<ThemePreference | null> {
     const {data} = await fetchClient<Profile>('/profiles/me', 'GET');
     return data?.themePreference ?? null;
+}
+
+/** The signed-in user's saved zone: a string, null for "automatic", or undefined when not signed in / unavailable. */
+export async function getMyTimeZone(): Promise<string | null | undefined> {
+    const {data} = await fetchClient<Profile>('/profiles/me', 'GET', {allow404: true});
+    return data ? (data.timeZone ?? null) : undefined;
+}
+
+/** Saves the zone (null = automatic) and mirrors it into the preference cookie so server renders use it right away. */
+export async function updateTimeZone(timeZone: string | null) {
+    if (timeZone !== null && !isValidZone(timeZone)) {
+        return {data: null, error: {message: 'Unknown time zone', status: 400}};
+    }
+    const result = await fetchClient<void>('/profiles/timezone', 'PUT', {body: {timeZone}});
+    if (!result.error) {
+        const jar = await cookies();
+        if (timeZone) jar.set(PREFERRED_ZONE_COOKIE, timeZone, {path: '/', maxAge: 31_536_000, sameSite: 'lax'});
+        else jar.delete(PREFERRED_ZONE_COOKIE);
+        revalidatePath('/', 'layout');
+    }
+    return result;
 }

@@ -1,11 +1,12 @@
 'use client';
 
 import {usePathname, useRouter} from "next/navigation";
-import {Users, Shield, Activity} from "lucide-react";
+import {Users, Shield, Activity, Cpu} from "lucide-react";
 import {Tabs} from '@heroui/react';
 
 const tabs = [
     {key: '/admin/users', label: 'Users', icon: Users},
+    {key: '/admin/models', label: 'Models', icon: Cpu},
     {key: '/admin/stats', label: 'Stats', icon: Activity},
 ];
 

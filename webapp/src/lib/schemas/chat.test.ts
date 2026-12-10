@@ -58,3 +58,35 @@ describe("parseChatStreamEvent", () => {
         expect(parseChatStreamEvent("delta", '{"text":5}')).toBeNull();
     });
 });
+
+describe("web search events", () => {
+    it("parses tool_start", () => {
+        expect(parseChatStreamEvent("tool_start", JSON.stringify({id: "c1", name: "web_search", query: "dotnet"})))
+            .toEqual({type: "toolStart", id: "c1", name: "web_search", query: "dotnet"});
+    });
+
+    it("parses tool_end with sources", () => {
+        const data = {id: "c1", failed: false, sources: [{title: "T", url: "https://a.example/x", snippet: "s"}]};
+        expect(parseChatStreamEvent("tool_end", JSON.stringify(data)))
+            .toEqual({type: "toolEnd", id: "c1", failed: false, sources: data.sources});
+    });
+
+    it("rejects tool_end with a non-http source url", () => {
+        const data = {id: "c1", failed: false, sources: [{title: "T", url: "javascript:alert(1)", snippet: "s"}]};
+        expect(parseChatStreamEvent("tool_end", JSON.stringify(data))).toBeNull();
+    });
+
+    it("returns null for malformed tool events", () => {
+        expect(parseChatStreamEvent("tool_start", JSON.stringify({id: 1}))).toBeNull();
+        expect(parseChatStreamEvent("tool_end", "not json")).toBeNull();
+    });
+});
+
+describe("webSearch request flag", () => {
+    it("is optional on send and regenerate", () => {
+        expect(sendMessageSchema.safeParse({content: "hi", modelId: "m"}).success).toBe(true);
+        expect(sendMessageSchema.safeParse({content: "hi", modelId: "m", webSearch: true}).data?.webSearch).toBe(true);
+        expect(regenerateSchema.safeParse({modelId: "m", webSearch: true}).data?.webSearch).toBe(true);
+        expect(sendMessageSchema.safeParse({content: "hi", modelId: "m", webSearch: "yes"}).success).toBe(false);
+    });
+});

@@ -3,19 +3,22 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 using OllamaSharp;
 using OllamaSharp.Models;
+using Overflow.ChatService.Llm.Catalog;
 using Overflow.ChatService.Options;
 
 namespace Overflow.ChatService.Llm;
 
 public sealed class ModelRegistry : IModelRegistry, IDisposable
 {
-    private readonly ChatModelsOptions _options;
+    public const int MaxToolIterations = 3;
+
+    private readonly ModelSnapshotHolder _holder;
     private readonly HttpClient _ollamaHttp;
     private readonly ConcurrentDictionary<string, IChatClient> _clients = new();
 
-    public ModelRegistry(IOptions<ChatModelsOptions> models, IOptions<OllamaProviderOptions> ollama)
+    public ModelRegistry(ModelSnapshotHolder holder, IOptions<OllamaProviderOptions> ollama)
     {
-        _options = models.Value;
+        _holder = holder;
         // Deliberately NOT from IHttpClientFactory: AddServiceDefaults() attaches the standard
         // resilience handler (30 s total timeout) to factory clients, which would cut long streams.
         // Timeouts are enforced per generation by GenerationRunner instead.
@@ -26,21 +29,36 @@ public sealed class ModelRegistry : IModelRegistry, IDisposable
         };
     }
 
-    public string DefaultModelId => _options.Default;
+    public string DefaultModelId => _holder.Current.DefaultModelId;
 
-    public IReadOnlyList<ChatModelOptions> Models => _options.Models;
+    public IReadOnlyList<ChatModelOptions> Models => _holder.Current.Models;
 
-    public ChatModelOptions? Find(string modelId) => _options.Models.FirstOrDefault(m => m.Id == modelId);
+    public ChatModelOptions? Find(string modelId) => Models.FirstOrDefault(m => m.Id == modelId);
+
+    public ChatModelOptions? FindFor(string modelId, bool isAdmin) =>
+        Find(modelId) is { } m && (isAdmin || !m.AdminOnly) ? m : null;
+
+    public IReadOnlyList<ChatModelOptions> ModelsFor(bool isAdmin) =>
+        isAdmin ? Models : [.. Models.Where(m => !m.AdminOnly)];
 
     public IChatClient GetClient(string modelId)
     {
         var model = Find(modelId) ?? throw new ArgumentException($"Unknown model '{modelId}'.", nameof(modelId));
-        return _clients.GetOrAdd(model.Id, id => model.Provider switch
+        // SupportsTools is part of the key: it decides whether the function-invocation wrapper is applied.
+        return _clients.GetOrAdd($"{model.Id}|{model.SupportsTools}", _ => model.Provider switch
         {
-            ChatProviders.Ollama => new OllamaApiClient(_ollamaHttp, id),
+            ChatProviders.Ollama => WithTools(new OllamaApiClient(_ollamaHttp, model.Id), model),
             _ => throw new InvalidOperationException($"Unsupported provider '{model.Provider}'."),
         });
     }
+
+    /// <summary>Tool-capable models get the function-invocation loop; it is a pass-through when no tools are supplied.</summary>
+    private static IChatClient WithTools(IChatClient inner, ChatModelOptions model) =>
+        !model.SupportsTools
+            ? inner
+            : new ChatClientBuilder(inner)
+                .UseFunctionInvocation(configure: c => c.MaximumIterationsPerRequest = MaxToolIterations)
+                .Build();
 
     public ChatOptions CreateOptions(string modelId, int maxOutputTokens)
     {

@@ -8,6 +8,13 @@ export type ChatModel = {
     provider: string;
     contextWindow: number;
     isDefault: boolean;
+    supportsTools: boolean;
+};
+
+export type ChatSource = {
+    title: string;
+    url: string;
+    snippet: string;
 };
 
 export type ChatTopic = {
@@ -35,4 +42,7 @@ export type ChatMessage = {
     promptTokens: number | null;
     completionTokens: number | null;
     createdAt: string;
+    /** Web sources cited by this reply, in citation order; null when no search was performed. */
+    sources: ChatSource[] | null;
+    searchQueries: string[] | null;
 };

@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Options;
 using Overflow.ChatService.Data;
 using Overflow.ChatService.Features.Messages.Commands;
 using Overflow.ChatService.Features.Messages.Generation;
 using Overflow.ChatService.Infrastructure;
+using Overflow.ChatService.Llm.Search;
 using Overflow.ChatService.Models;
 using Overflow.ChatService.Options;
 using Overflow.ChatService.Tests.Infrastructure;
@@ -35,8 +37,9 @@ public class SendAndRegenerateTests(PostgresFixture pg)
     private FakeModelRegistry Models() => new(_client);
     private GenerationRunner Runner(ChatDbContext db) =>
         new(db, Models(), _publisher, Opts, TimeProvider.System, new FakeLogger<GenerationRunner>());
-    private SendMessageHandler Send(ChatDbContext db) => new(db, Models(), _limiter, _lock, Runner(db), Opts, TimeProvider.System);
-    private RegenerateMessageHandler Regen(ChatDbContext db) => new(db, Models(), _limiter, _lock, Runner(db), Opts);
+    private readonly FakeSearchSessionFactory _search = new();
+    private SendMessageHandler Send(ChatDbContext db) => new(db, Models(), _limiter, _lock, Runner(db), Opts, TimeProvider.System, _search);
+    private RegenerateMessageHandler Regen(ChatDbContext db) => new(db, Models(), _limiter, _lock, Runner(db), Opts, _search);
 
     private static async Task<List<ChatStreamEvent>> Drain(IAsyncEnumerable<ChatStreamEvent> s)
     {
@@ -46,6 +49,112 @@ public class SendAndRegenerateTests(PostgresFixture pg)
             list.Add(e);
         }
         return list;
+    }
+
+    [DockerFact]
+    public async Task Send_WebSearchWithModelWithoutTools_IsRejected_BeforeTouchingLockOrQuota()
+    {
+        var topic = await SeedTopic();
+        await using var db = pg.CreateDbContext();
+
+        var result = await Send(db).Handle(
+            new SendMessageCommand(topic.UserId, topic.Id, "hi", FakeModelRegistry.ModelA, WebSearch: true), default);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("tools_not_supported", result.Error.Code);
+        Assert.Equal(0, _limiter.Calls);
+        Assert.Equal(0, _lock.Released);
+    }
+
+    [DockerFact]
+    public async Task Send_WebSearchWithToolModel_SendsToolAndPromptSuffix()
+    {
+        var topic = await SeedTopic();
+        await using var db = pg.CreateDbContext();
+
+        var result = await Send(db).Handle(
+            new SendMessageCommand(topic.UserId, topic.Id, "hi", FakeModelRegistry.ModelB, WebSearch: true), default);
+        var events = await Drain(result.Value);
+
+        Assert.Equal("done", events[^1].Event);
+        Assert.Equal("web_search", Assert.Single(_client.LastOptions!.Tools!).Name);
+        Assert.Contains(_client.LastMessages, m => m.Role == ChatRole.System && m.Text.Contains("web_search"));
+    }
+
+    [DockerFact]
+    public async Task Send_WithoutWebSearch_SendsNoTools()
+    {
+        var topic = await SeedTopic();
+        await using var db = pg.CreateDbContext();
+
+        var result = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", FakeModelRegistry.ModelB), default);
+        await Drain(result.Value);
+
+        Assert.Null(_client.LastOptions!.Tools);
+        Assert.DoesNotContain(_client.LastMessages, m => m.Text.Contains("web_search"));
+    }
+
+    [DockerFact]
+    public async Task Regenerate_WebSearchWithModelWithoutTools_IsRejected()
+    {
+        var topic = await SeedTopic();
+        await using var db = pg.CreateDbContext();
+        var sent = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", null), default);
+        await Drain(sent.Value);
+        var userId = (await db.Messages.AsNoTracking().SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.User)).Id;
+
+        var result = await Regen(db).Handle(
+            new RegenerateMessageCommand(topic.UserId, topic.Id, userId, FakeModelRegistry.ModelA, WebSearch: true), default);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("tools_not_supported", result.Error.Code);
+    }
+
+    [DockerFact]
+    public async Task Send_AdminOnlyModel_IsRejectedForNonAdmins_AndAllowedForAdmins()
+    {
+        var topic = await SeedTopic();
+        await using var db = pg.CreateDbContext();
+
+        var denied = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", FakeModelRegistry.ModelHidden), default);
+        Assert.Equal("unknown_model", denied.Error.Code);
+        Assert.Equal(0, _limiter.Calls);
+
+        var allowed = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", FakeModelRegistry.ModelHidden, IsAdmin: true), default);
+        Assert.True(allowed.IsSuccess);
+        await Drain(allowed.Value);
+    }
+
+    [DockerFact]
+    public async Task Send_WhenTheTopicModelIsNoLongerAvailable_FallsBackToTheCatalogDefault()
+    {
+        var topic = await SeedTopic();
+        await using (var setup = pg.CreateDbContext())
+        {
+            await setup.Topics.Where(t => t.Id == topic.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.DefaultModelId, FakeModelRegistry.ModelHidden));
+        }
+
+        await using var db = pg.CreateDbContext();
+        var result = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", null), default);
+        await Drain(result.Value);
+
+        await using var read = pg.CreateDbContext();
+        Assert.Equal(FakeModelRegistry.ModelA, (await read.Topics.SingleAsync(t => t.Id == topic.Id)).DefaultModelId);
+    }
+
+    [DockerFact]
+    public async Task Regenerate_AdminOnlyModel_IsRejectedForNonAdmins()
+    {
+        var topic = await SeedTopic();
+        await using var db = pg.CreateDbContext();
+        var sent = await Send(db).Handle(new SendMessageCommand(topic.UserId, topic.Id, "hi", null), default);
+        await Drain(sent.Value);
+        var userId = (await db.Messages.AsNoTracking().SingleAsync(m => m.TopicId == topic.Id && m.Role == MessageRole.User)).Id;
+
+        var denied = await Regen(db).Handle(new RegenerateMessageCommand(topic.UserId, topic.Id, userId, FakeModelRegistry.ModelHidden), default);
+
+        Assert.Equal("unknown_model", denied.Error.Code);
     }
 
     [DockerFact]

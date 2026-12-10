@@ -23,12 +23,12 @@ public class MessagesController(ISender sender) : ControllerBase
         return result.IsSuccess ? Results.Ok(result.Value) : result.Error.ToHttpResult(Response);
     }
 
-    /// <summary>SSE stream: start → delta* → done | error.</summary>
+    /// <summary>SSE stream: start → (tool_start → tool_end)* → delta* → done | error.</summary>
     [HttpPost("topics/{topicId:guid}/messages")]
     [RequestSizeLimit(MaxBodyBytes)]
     public async Task<IResult> Send(Guid topicId, SendMessageDto dto, CancellationToken ct)
     {
-        var result = await sender.Send(new SendMessageCommand(User.GetRequiredUserId(), topicId, dto.Content, dto.ModelId), ct);
+        var result = await sender.Send(new SendMessageCommand(User.GetRequiredUserId(), topicId, dto.Content, dto.ModelId, dto.WebSearch, User.IsInRole("admin")), ct);
         return result.IsSuccess ? SseResults.Stream(Response, result.Value) : result.Error.ToHttpResult(Response);
     }
 
@@ -37,7 +37,7 @@ public class MessagesController(ISender sender) : ControllerBase
     [RequestSizeLimit(MaxBodyBytes)]
     public async Task<IResult> Regenerate(Guid topicId, Guid messageId, RegenerateDto dto, CancellationToken ct)
     {
-        var result = await sender.Send(new RegenerateMessageCommand(User.GetRequiredUserId(), topicId, messageId, dto.ModelId), ct);
+        var result = await sender.Send(new RegenerateMessageCommand(User.GetRequiredUserId(), topicId, messageId, dto.ModelId, dto.WebSearch, User.IsInRole("admin")), ct);
         return result.IsSuccess ? SseResults.Stream(Response, result.Value) : result.Error.ToHttpResult(Response);
     }
 

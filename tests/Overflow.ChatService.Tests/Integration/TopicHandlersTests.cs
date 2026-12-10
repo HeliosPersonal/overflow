@@ -43,6 +43,35 @@ public class TopicHandlersTests(PostgresFixture pg)
     }
 
     [DockerFact]
+    public async Task Create_WithAdminOnlyModel_IsRejectedForNonAdmins_AndAllowedForAdmins()
+    {
+        await using var db = pg.CreateDbContext();
+        var handler = new CreateTopicHandler(db, _models, new FakePublisher(),
+            Microsoft.Extensions.Options.Options.Create(new Overflow.ChatService.Options.ChatServiceOptions()), TimeProvider.System);
+
+        var denied = await handler.Handle(new CreateTopicCommand(NewUser(), FakeModelRegistry.ModelHidden), default);
+        var allowed = await handler.Handle(new CreateTopicCommand(NewUser(), FakeModelRegistry.ModelHidden, IsAdmin: true), default);
+
+        Assert.Equal("unknown_model", denied.Error.Code);
+        Assert.True(allowed.IsSuccess);
+    }
+
+    [DockerFact]
+    public async Task Update_DefaultModelToAdminOnlyModel_IsRejectedForNonAdmins()
+    {
+        var user = NewUser();
+        var topic = await Create(user);
+        await using var db = pg.CreateDbContext();
+        var handler = new UpdateTopicHandler(db, _models, TimeProvider.System);
+
+        var denied = await handler.Handle(new UpdateTopicCommand(user, topic.Id, null, null, FakeModelRegistry.ModelHidden), default);
+        var allowed = await handler.Handle(new UpdateTopicCommand(user, topic.Id, null, null, FakeModelRegistry.ModelHidden, IsAdmin: true), default);
+
+        Assert.Equal("unknown_model", denied.Error.Code);
+        Assert.True(allowed.IsSuccess);
+    }
+
+    [DockerFact]
     public async Task Update_RenamesPinsAndChangesModel()
     {
         var user = NewUser();

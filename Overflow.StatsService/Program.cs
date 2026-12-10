@@ -33,6 +33,8 @@ builder.Services.AddMarten(opts =>
     opts.ConfigureChatStats();
 }).UseLightweightSessions();
 
+builder.Services.AddHostedService<ChatStatsSlotMigration>();
+
 builder.AddFusionCacheWithRedis();
 
 var app = builder.Build();

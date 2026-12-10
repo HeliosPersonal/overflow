@@ -10,7 +10,7 @@ public static class ChatStatsApplier
     /// Failed generations and stopped ones that produced nothing (no completion tokens, i.e. empty content,
     /// so no assistant message was stored) are not visible replies; their prompt tokens still count.
     /// </summary>
-    private static bool IsVisibleReply(ChatMessageCompleted e) =>
+    public static bool IsVisibleReply(ChatMessageCompleted e) =>
         e.Status != ChatMessageStatus.Failed
         && !(e.Status == ChatMessageStatus.Stopped && e.CompletionTokens == 0);
 
@@ -32,6 +32,13 @@ public static class ChatStatsApplier
 
     public static void Apply(ModelDailyStats doc, ChatMessageCompleted e)
     {
+        // Legacy documents (written before VisibleReplies existed) are seeded from their old counters.
+        doc.VisibleReplies ??= doc.Completed + doc.Stopped;
+        if (IsVisibleReply(e))
+        {
+            doc.VisibleReplies++;
+        }
+
         doc.PromptTokens += e.PromptTokens;
         doc.CompletionTokens += e.CompletionTokens;
 
