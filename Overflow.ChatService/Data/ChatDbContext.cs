@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Overflow.ChatService.Models;
 
 namespace Overflow.ChatService.Data;
@@ -10,6 +11,12 @@ public class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbContext(
 
     public DbSet<Topic> Topics => Set<Topic>();
     public DbSet<Message> Messages => Set<Message>();
+
+    // NpgsqlTsVector implements IEnumerable<Lexeme>, so EF flags the (correct) scalar tsvector mapping as an
+    // "accidental scalar collection" (EF 10636) on every startup. Npgsql offers no PrimitiveCollection mapping for
+    // tsvector, so the warning is a false positive for these two generated columns.
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.ConfigureWarnings(w => w.Ignore(CoreEventId.AccidentalScalarCollection));
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,7 +48,7 @@ public class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbContext(
             e.Property(m => m.Rating).HasConversion<string>().HasMaxLength(8).IsConcurrencyToken();
             e.Property(m => m.ModelId).HasMaxLength(100);
 
-            e.OwnsMany(m => m.Sources, s => s.ToJson());
+            e.ComplexCollection(m => m.Sources, s => s.ToJson());
 
             e.HasIndex(m => new { m.TopicId, m.CreatedAt });
 
