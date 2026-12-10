@@ -17,9 +17,10 @@ public interface ISearchSessionFactory
 public sealed class SearchSessionFactory(
     ISearchProvider provider,
     ISearchQuota quota,
-    IOptions<SearchOptions> options) : ISearchSessionFactory
+    IOptions<SearchOptions> options,
+    IPageReader reader) : ISearchSessionFactory
 {
-    public SearchSession Create(string userId) => new(provider, quota, options.Value, userId);
+    public SearchSession Create(string userId) => new(provider, quota, options.Value, userId, reader);
 }
 
 /// <summary>
@@ -34,13 +35,17 @@ public sealed class SearchSession
     private readonly ISearchQuota _quota;
     private readonly SearchOptions _options;
     private readonly string _userId;
+    private readonly IPageReader? _reader;
+    private readonly HashSet<string> _pagesRead = [];
     private readonly object _gate = new();
     private readonly List<SearchCall> _calls = [];
     private readonly List<SearchResult> _sources = [];
     private int _attempts;
 
-    public SearchSession(ISearchProvider provider, ISearchQuota quota, SearchOptions options, string userId)
+    public SearchSession(ISearchProvider provider, ISearchQuota quota, SearchOptions options, string userId,
+        IPageReader? reader = null)
     {
+        _reader = reader;
         _provider = provider;
         _quota = quota;
         _options = options;
@@ -48,7 +53,7 @@ public sealed class SearchSession
         Tool = AIFunctionFactory.Create(
             (Func<string, CancellationToken, Task<string>>)SearchAsync,
             "web_search",
-            "Search the web. Use for recent events or facts you are unsure about. Returns numbered results with title, URL and a snippet.");
+            "Search the web. Use for recent events or facts you are unsure about. Returns numbered results with title, URL and a snippet; the top results also include an excerpt of the page text.");
     }
 
     public AIFunction Tool { get; }
@@ -115,7 +120,7 @@ public sealed class SearchSession
             var results = await _provider.SearchAsync(query, ct);
             return results.Count == 0
                 ? Record(callId, query, results, failed: false, "No results found.")
-                : Record(callId, query, results, failed: false, Format(results));
+                : Record(callId, query, results, failed: false, Format(results, await ReadPagesAsync(results, ct)));
         }
         catch (SearchProviderException)
         {
@@ -124,7 +129,43 @@ public sealed class SearchSession
         }
     }
 
-    private string Format(IReadOnlyList<SearchResult> results)
+    /// <summary>
+    /// Fetches the text of the top results (once per URL per reply) so the model sees real content, not just
+    /// meta descriptions. Best effort: failures and the time budget only mean fewer excerpts.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, string>> ReadPagesAsync(IReadOnlyList<SearchResult> results, CancellationToken ct)
+    {
+        if (_reader is null || _options.PageReadCount <= 0)
+        {
+            return new Dictionary<string, string>();
+        }
+
+        string[] urls;
+        lock (_gate)
+        {
+            urls = results.Take(_options.PageReadCount).Select(r => r.Url).Where(_pagesRead.Add).ToArray();
+        }
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(_options.PageTimeoutSeconds));
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+
+        var fetched = await Task.WhenAll(urls.Select(async url =>
+        {
+            try
+            {
+                return (url, text: await _reader.ReadAsync(url, _options.PageChars, linked.Token));
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return (url, text: (string?)null); // page budget exhausted
+            }
+        }));
+
+        ct.ThrowIfCancellationRequested();
+        return fetched.Where(f => f.text is not null).ToDictionary(f => f.url, f => f.text!);
+    }
+
+    private string Format(IReadOnlyList<SearchResult> results, IReadOnlyDictionary<string, string> pages)
     {
         var sb = new StringBuilder();
         foreach (var r in results)
@@ -133,6 +174,11 @@ public sealed class SearchSession
             sb.Append('[').Append(index).Append("] ").AppendLine(r.Title);
             sb.Append("URL: ").AppendLine(r.Url);
             sb.AppendLine(r.Snippet);
+            if (pages.TryGetValue(r.Url, out var page))
+            {
+                sb.AppendLine("Page excerpt:").AppendLine(page);
+            }
+
             sb.AppendLine();
         }
 
