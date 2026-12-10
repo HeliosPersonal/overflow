@@ -22,7 +22,7 @@ type Props = {
     busy?: boolean;
     initialText?: string;
     autoFocus?: boolean;
-    /** Selected model supports tool calling; the web search toggle is hidden otherwise. */
+    /** Selected model supports tool calling; the web search toggle is disabled (with a hint) otherwise. */
     supportsTools?: boolean;
 };
 
@@ -63,18 +63,19 @@ export default function Composer({models, modelId, onModelChange, onSend, onStop
             <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                     <ModelSelect models={models} value={modelId} onChange={onModelChange} className="w-56"/>
-                    {supportsTools && (
+                    {/* Always shown so users can see why search is missing; disabled for models without tool calling. */}
+                    <span title={supportsTools ? undefined : "This model can't search the web. Pick a model that supports tool calling."}>
                         <Button
                             size="sm"
-                            variant={webSearch ? "secondary" : "ghost"}
-                            aria-pressed={webSearch}
-                            isDisabled={isStreaming}
+                            variant={supportsTools && webSearch ? "secondary" : "ghost"}
+                            aria-pressed={supportsTools && webSearch}
+                            isDisabled={isStreaming || !supportsTools}
                             startContent={<Globe className="h-4 w-4"/>}
                             onPress={() => setWebSearch(!webSearch)}
                         >
                             Web search
                         </Button>
-                    )}
+                    </span>
                 </div>
                 {isStreaming ? (
                     <Button isIconOnly aria-label="Stop generating" variant="secondary" onPress={onStop}>
