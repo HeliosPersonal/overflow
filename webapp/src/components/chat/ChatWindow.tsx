@@ -53,7 +53,7 @@ export default function ChatWindow({topic, models, messages, userId}: {topic: Ch
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <TopicHeader topicId={topicId} title={topic.title} models={models} modelId={modelId} onModelChange={onModelChange}/>
+            <TopicHeader topicId={topicId} title={topic.title}/>
             <MessageList
                 topicId={topicId}
                 messages={messages}
