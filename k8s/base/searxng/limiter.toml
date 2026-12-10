@@ -1,0 +1,27 @@
+# SearXNG bot-detection config. The instance is ClusterIP-only (called by chat-svc), and server.limiter is
+# false in settings.yml; this file exists so SearXNG finds /etc/searxng/limiter.toml instead of logging
+# "missing config file", and so in-cluster callers are never blocked if the limiter is ever turned on.
+[botdetection]
+ipv4_prefix = 32
+ipv6_prefix = 48
+trusted_proxies = [
+  "127.0.0.0/8",
+  "::1",
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+]
+
+[botdetection.ip_limit]
+filter_link_local = false
+link_token = false
+
+[botdetection.ip_lists]
+block_ip = []
+pass_ip = [
+  "127.0.0.0/8",
+  "::1",
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+]

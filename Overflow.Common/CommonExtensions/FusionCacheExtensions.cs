@@ -58,6 +58,9 @@ public static class FusionCacheExtensions
             .WithSerializer(new FusionCacheSystemTextJsonSerializer(new JsonSerializerOptions
             {
                 PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                // FusionCache probes the serializer with a ValueTuple at startup and warns when fields are not
+                // included (System.Text.Json skips ValueTuple's Item1..N fields by default).
+                IncludeFields = true,
                 ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
             }))
             .WithDistributedCache(sp =>
