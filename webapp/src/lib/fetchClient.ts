@@ -84,7 +84,13 @@ export async function fetchClient<T>(
             }
         }
 
-        logger.warn({ method, url, status: response.status, durationMs }, 'Backend request failed');
+        if (response.status === 401) {
+            // Expected on an expired/missing session (e.g. TopNav calling /profiles/me): the caller gets the error
+            // and the proxy/auth gate handles re-authentication, so this is not a warning-level event.
+            logger.info({ method, url, status: 401, durationMs, hadToken: !!session?.accessToken }, 'Backend request unauthorized');
+        } else {
+            logger.warn({ method, url, status: response.status, durationMs }, 'Backend request failed');
+        }
         return {data: null, error: {message, status: response.status}}
     }
 

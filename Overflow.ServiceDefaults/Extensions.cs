@@ -18,6 +18,13 @@ public static class Extensions
 
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
+            // Recycle pooled connections before the peer (ingress/Kestrel keep-alive) silently closes them; stale
+            // sockets otherwise surface as "Connection reset by peer" and a Polly retry on the first request.
+            http.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+                PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
+            });
             http.AddStandardResilienceHandler();
             http.AddServiceDiscovery();
         });

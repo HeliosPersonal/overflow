@@ -2,8 +2,13 @@
 # The signing key is injected through the SEARXNG_SECRET environment variable.
 use_default_settings: true
 
+general:
+  # Shown in the User-Agent/instance info and silences the "contact_url" startup warning.
+  contact_url: https://devoverflow.org
+
 server:
   limiter: false
+  public_instance: false
   image_proxy: false
 
 search:
