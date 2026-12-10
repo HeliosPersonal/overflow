@@ -55,13 +55,13 @@ public class UserDeletedTests(MessagingFixture fx)
         await Eventually.AssertAsync(async () =>
         {
             await using var q = fx.StatsStore.QuerySession();
-            Assert.Null(await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(victim, day)));
-            Assert.Null(await q.LoadAsync<DailyActiveUser>(ChatStatsIds.ActiveUser(victim, day)));
+            Assert.Empty(await Marten.QueryableExtensions.ToListAsync(q.Query<UserDailyChatStats>().Where(x => x.UserId == victim && x.Date == day)));
+            Assert.Empty(await Marten.QueryableExtensions.ToListAsync(q.Query<DailyActiveUser>().Where(x => x.UserId == victim && x.Date == day)));
             Assert.Empty(await q.Events.FetchStreamAsync(victim));
 
-            Assert.NotNull(await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(bystander, day)));
+            Assert.NotEmpty(await Marten.QueryableExtensions.ToListAsync(q.Query<UserDailyChatStats>().Where(x => x.UserId == bystander && x.Date == day)));
             Assert.Single(await q.Events.FetchStreamAsync(bystander));
-            Assert.Equal(2, (await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day)))!.Completed); // aggregates kept
+            Assert.Equal(2, (await Marten.QueryableExtensions.ToListAsync(q.Query<ModelDailyStats>().Where(x => x.ModelId == model && x.Date == day))).Sum(x => x.Completed)); // aggregates kept
         });
     }
 

@@ -1,14 +1,16 @@
-import {startOfDay, subDays} from "date-fns";
+import {addDays, browserZone, startOfDayInZone, todayInZone} from "@/lib/time/zone";
 import type {ChatTopic} from "@/lib/types/chat";
 import {parseServerDate} from "@/lib/chat/dates";
 
 export type TopicGroup = {label: string; topics: ChatTopic[]};
 export type TopicLists = {pinned: ChatTopic[]; items: ChatTopic[]};
 
-export function groupTopicsByDate(topics: ChatTopic[], now: Date = new Date()): TopicGroup[] {
-    const today = startOfDay(now);
-    const yesterday = subDays(today, 1);
-    const weekAgo = subDays(today, 7);
+/** Buckets by calendar day in `zone` (defaults to the browser's), not by UTC day. */
+export function groupTopicsByDate(topics: ChatTopic[], now: Date = new Date(), zone: string = browserZone()): TopicGroup[] {
+    const todayYmd = todayInZone(zone, now);
+    const today = startOfDayInZone(todayYmd, zone);
+    const yesterday = startOfDayInZone(addDays(todayYmd, -1), zone);
+    const weekAgo = startOfDayInZone(addDays(todayYmd, -7), zone);
     const groups: TopicGroup[] = [
         {label: "Today", topics: []},
         {label: "Yesterday", topics: []},

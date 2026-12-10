@@ -4,9 +4,10 @@ import {ReactNode} from "react";
 import {useRouter} from "next/navigation";
 import {ThemeProvider} from "next-themes";
 import ThemeSyncer from "@/components/ThemeSyncer";
+import {TimeZoneProvider} from "@/components/TimeZoneProvider";
 import {Toast, RouterProvider} from '@heroui/react';
 
-export default function Providers({children}: {children: ReactNode}) {
+export default function Providers({children, timeZone}: {children: ReactNode; timeZone: string}) {
     const router = useRouter();
 
     return (
@@ -20,7 +21,7 @@ export default function Providers({children}: {children: ReactNode}) {
                     storageKey='overflow-theme'
                 >
                     <ThemeSyncer />
-                    {children}
+                    <TimeZoneProvider zone={timeZone}>{children}</TimeZoneProvider>
                 </ThemeProvider>
             </div>
         </RouterProvider>

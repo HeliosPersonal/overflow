@@ -6,6 +6,7 @@ import CookieBanner from "@/components/cookie/CookieBanner";
 import CookieSettingsButton from "@/components/cookie/CookieSettingsButton";
 import { auth } from "@/auth";
 import { themeCss } from "@/lib/theme/css";
+import { getEffectiveZone } from "@/lib/time/server";
 
 export const metadata: Metadata = {
   title: "Overflow",
@@ -21,6 +22,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const session = await auth();
+  const timeZone = await getEffectiveZone();
   const isAdmin = session?.user?.roles?.includes('admin') ?? false;
 
   return (
@@ -29,7 +31,7 @@ export default async function RootLayout({
         <style id="overflow-theme" dangerouslySetInnerHTML={{ __html: themeCss }} />
       </head>
       <body className="flex flex-col h-full bg-background">
-        <Providers>
+        <Providers timeZone={timeZone}>
           {children}
           <BuildVersion isAdmin={isAdmin} />
           <CookieBanner />

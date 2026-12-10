@@ -56,6 +56,16 @@ describe("groupTopicsByDate", () => {
     });
 });
 
+describe("groupTopicsByDate in a time zone", () => {
+    // 00:24 on 10 Dec in Kyiv is still 22:24 on 9 Dec UTC.
+    const now = new Date("2026-12-09T22:24:00Z");
+    it("treats a chat from 23:30 Kyiv time on the 9th as Yesterday in Kyiv but Today in UTC", () => {
+        const t = [topic("late", "2026-12-09T21:30:00Z")];
+        expect(groupTopicsByDate(t, now, "Europe/Kyiv").map(g => g.label)).toEqual(["Yesterday"]);
+        expect(groupTopicsByDate(t, now, "UTC").map(g => g.label)).toEqual(["Today"]);
+    });
+});
+
 describe("local topic list updates", () => {
     const lists = {
         pinned: [topic("p", "2026-12-09T09:00:00Z", {isPinned: true})],

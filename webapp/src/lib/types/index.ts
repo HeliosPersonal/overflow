@@ -15,6 +15,8 @@ export type Profile = {
     avatarUrl?: string | null
     joinedAt?: string
     themePreference?: ThemePreference
+    /** IANA zone id; null/absent = automatic (the browser's zone). */
+    timeZone?: string | null
 }
 
 export type FetchResponse<T> = {

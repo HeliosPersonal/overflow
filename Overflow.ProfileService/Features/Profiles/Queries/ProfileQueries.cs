@@ -16,7 +16,7 @@ public class GetProfilesHandler(ProfileDbContext db) : IRequestHandler<GetProfil
         return await db.UserProfiles.AsNoTracking()
             .OrderBy(x => x.DisplayName)
             .Select(x => new ProfileDto(x.Id, x.DisplayName, x.Email, x.Description, x.AvatarUrl, x.JoinedAt,
-                x.ThemePreference))
+                x.ThemePreference, x.TimeZone))
             .ToListAsync(cancellationToken);
     }
 }
@@ -35,7 +35,7 @@ public class GetProfileByIdHandler(ProfileDbContext db) : IRequestHandler<GetPro
         return profile is null
             ? null
             : new ProfileDto(profile.Id, profile.DisplayName, profile.Email, profile.Description, profile.AvatarUrl,
-                profile.JoinedAt, profile.ThemePreference);
+                profile.JoinedAt, profile.ThemePreference, profile.TimeZone);
     }
 }
 

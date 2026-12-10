@@ -20,16 +20,16 @@ public class ChatStatsProjectionTests(MartenFixture fx)
         var user = $"u-{Guid.NewGuid():N}";
         var model = $"m-{Guid.NewGuid():N}";
         var at = new DateTime(2031, 3, 1, 10, 0, 0, DateTimeKind.Utc);
-        var day = new DateOnly(2031, 3, 1);
+        var (day, slot) = ChatStatsIds.SlotOf(at);
 
         await Append(user, TestEvents.Completed(user, model, prompt: 10, completion: 20, latencyMs: 1_200, at: at));
         await Append(user, TestEvents.Completed(user, model, prompt: 1, completion: 2, latencyMs: 100, at: at));
 
         await using var q = fx.Store.QuerySession();
-        var u = await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day));
-        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day));
-        var g = await q.LoadAsync<GlobalDailyStats>(ChatStatsIds.GlobalDaily(day));
-        var dau = await q.LoadAsync<DailyActiveUser>(ChatStatsIds.ActiveUser(user, day));
+        var u = await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day, slot));
+        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day, slot));
+        var g = await q.LoadAsync<GlobalDailyStats>(ChatStatsIds.GlobalDaily(day, slot));
+        var dau = await q.LoadAsync<DailyActiveUser>(ChatStatsIds.ActiveUser(user, day, slot));
 
         Assert.NotNull(u);
         Assert.Equal(2, u.Messages);
@@ -49,13 +49,13 @@ public class ChatStatsProjectionTests(MartenFixture fx)
     {
         var user = $"u-{Guid.NewGuid():N}";
         var at = new DateTime(2031, 3, 2, 8, 0, 0, DateTimeKind.Utc);
-        var day = new DateOnly(2031, 3, 2);
+        var (day, slot) = ChatStatsIds.SlotOf(at);
 
         await Append(user, TestEvents.TopicCreated(user, at: at));
 
         await using var q = fx.Store.QuerySession();
-        Assert.Equal(1, (await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day)))!.TopicsCreated);
-        Assert.Equal(1, (await q.LoadAsync<GlobalDailyStats>(ChatStatsIds.GlobalDaily(day)))!.TopicsCreated);
+        Assert.Equal(1, (await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day, slot)))!.TopicsCreated);
+        Assert.Equal(1, (await q.LoadAsync<GlobalDailyStats>(ChatStatsIds.GlobalDaily(day, slot)))!.TopicsCreated);
     }
 
     [DockerFact]
@@ -64,13 +64,13 @@ public class ChatStatsProjectionTests(MartenFixture fx)
         var user = $"u-{Guid.NewGuid():N}";
         var model = $"m-{Guid.NewGuid():N}";
         var at = new DateTime(2031, 3, 3, 8, 0, 0, DateTimeKind.Utc);
-        var day = new DateOnly(2031, 3, 3);
+        var (day, slot) = ChatStatsIds.SlotOf(at);
 
         await Append(user, TestEvents.Rated(null, ChatRating.Up, user, model, at));
         await Append(user, TestEvents.Rated(ChatRating.Up, ChatRating.Down, user, model, at));
 
         await using var q = fx.Store.QuerySession();
-        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day));
+        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day, slot));
         Assert.NotNull(m);
         Assert.Equal(0, m.Up);
         Assert.Equal(1, m.Down);
@@ -84,7 +84,7 @@ public class ChatStatsProjectionTests(MartenFixture fx)
         await Append($"u-{Guid.NewGuid():N}", TestEvents.Rated(null, ChatRating.Up, model: "", at: at));
 
         await using var q = fx.Store.QuerySession();
-        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily("unknown", new DateOnly(2031, 3, 4)));
+        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily("unknown", new DateOnly(2031, 3, 4), 32));
         Assert.NotNull(m);
         Assert.Equal("unknown", m.ModelId);
         Assert.Equal(1, m.Up);
@@ -96,7 +96,7 @@ public class ChatStatsProjectionTests(MartenFixture fx)
         var user = $"u-{Guid.NewGuid():N}";
         var model = $"m-{Guid.NewGuid():N}";
         var at = new DateTime(2031, 3, 2, 10, 0, 0, DateTimeKind.Utc);
-        var id = ChatStatsIds.ModelDaily(model, new DateOnly(2031, 3, 2));
+        var id = ChatStatsIds.ModelDaily(model, new DateOnly(2031, 3, 2), 40);
 
         await Append(user, TestEvents.Completed(user, model, at: at));
         await Append(user, TestEvents.Completed(user, model, at: at));

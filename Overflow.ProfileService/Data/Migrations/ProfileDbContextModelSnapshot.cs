@@ -16,7 +16,7 @@ partial class ProfileDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209161725_RemoveReputation";
+    public override string LastMigrationId => "20261210054611_AddTimeZone";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -59,6 +59,10 @@ partial class ProfileDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(10)
                     .HasColumnType("varchar(10)")
                     .HasDefaultValue("System");
+
+                b.Property<string>("TimeZone")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
 
                 b.HasKey("Id");
 

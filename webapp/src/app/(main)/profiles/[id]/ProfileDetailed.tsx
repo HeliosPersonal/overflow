@@ -16,6 +16,7 @@ import {Separator} from '@heroui/react';
 import {Button} from '@/components/ui/Button';
 import Snippet from '@/components/ui/Snippet';
 import {Surface} from "@/components/ui/Surface";
+import TimeZoneSettings from "@/app/(main)/profiles/[id]/TimeZoneSettings";
 
 type Props = {
   profile: Profile;
@@ -118,6 +119,14 @@ export default function ProfileDetailed({
         </div>
         <Separator />
         <div className="px-4 sm:px-5 py-4 sm:py-5">{statsSlot}</div>
+        {currentUserProfile && (
+          <>
+            <Separator />
+            <div className="px-4 sm:px-5 py-4 sm:py-5">
+              <TimeZoneSettings saved={profile.timeZone} />
+            </div>
+          </>
+        )}
       </Surface>
 
       {/* Session debug card: dev only (the JSON contains the access token) */}

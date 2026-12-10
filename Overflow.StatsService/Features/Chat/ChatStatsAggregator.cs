@@ -11,11 +11,38 @@ public static class DaysWindow
     public static (DateOnly Start, DateOnly End) Range(DateOnly today, int days) => (today.AddDays(-(days - 1)), today);
 }
 
+/// <summary>
+/// A window of <c>days</c> calendar days in a viewer's time zone, ending on the zone's "today".
+/// Documents are stored in UTC slots, so <see cref="FetchFrom"/>/<see cref="FetchTo"/> widen the stored UTC date range
+/// by a day on both sides (zone offsets are at most +/-14h) and <see cref="Within{T}"/> trims the exact local window.
+/// </summary>
+public sealed record LocalWindow(TimeZoneInfo Zone, DateOnly Start, DateOnly End)
+{
+    public static LocalWindow Create(DateTimeOffset nowUtc, TimeZoneInfo? zone, int days)
+    {
+        zone ??= TimeZoneInfo.Utc;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(nowUtc.UtcDateTime, zone));
+        var (start, end) = DaysWindow.Range(today, days);
+        return new LocalWindow(zone, start, end);
+    }
+
+    public DateOnly FetchFrom => Start.AddDays(-1);
+    public DateOnly FetchTo => End.AddDays(1);
+
+    public IEnumerable<T> Within<T>(IEnumerable<T> docs) where T : ISlotted =>
+        docs.Where(d =>
+        {
+            var local = ChatStatsIds.LocalDateOf(d.Date, d.Slot, Zone);
+            return local >= Start && local <= End;
+        });
+}
+
 /// <summary>Pure aggregation of stored documents into response DTOs.</summary>
 public static class ChatStatsAggregator
 {
-    public static MyChatStats SummarizeUser(IReadOnlyCollection<UserDailyChatStats> docs, int days)
+    public static MyChatStats SummarizeUser(IReadOnlyCollection<UserDailyChatStats> docs, int days, TimeZoneInfo? zone = null)
     {
+        zone ??= TimeZoneInfo.Utc;
         var byModel = new Dictionary<string, int>();
         foreach (var doc in docs)
         {
@@ -36,13 +63,15 @@ public static class ChatStatsAggregator
             Messages: docs.Sum(d => d.Messages),
             PromptTokens: docs.Sum(d => d.PromptTokens),
             CompletionTokens: docs.Sum(d => d.CompletionTokens),
-            ActiveDays: docs.Count(d => d.Messages > 0));
+            ActiveDays: 0);
 
         var daily = docs
+            .GroupBy(d => ChatStatsIds.LocalDateOf(d.Date, d.Slot, zone))
+            .Select(g => new DailyCount(g.Key, g.Sum(d => d.Messages)))
             .Where(d => d.Messages > 0)
             .OrderBy(d => d.Date)
-            .Select(d => new DailyCount(d.Date, d.Messages))
             .ToList();
+        totals = totals with { ActiveDays = daily.Count };
 
         return new MyChatStats(days, totals, favourite, daily);
     }
@@ -73,11 +102,21 @@ public static class ChatStatsAggregator
             .ToList();
 
     public static AdminOverview SummarizeOverview(
-        IReadOnlyCollection<GlobalDailyStats> globals, IEnumerable<DateOnly> activeUserDates,
-        IReadOnlyCollection<ModelDailyStats> models, DateOnly start, DateOnly end)
+        IReadOnlyCollection<GlobalDailyStats> globals, IEnumerable<DailyActiveUser> activeUsers,
+        IReadOnlyCollection<ModelDailyStats> models, DateOnly start, DateOnly end, TimeZoneInfo? zone = null)
     {
-        var dauByDate = activeUserDates.GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
-        var globalByDate = globals.ToDictionary(g => g.Date);
+        zone ??= TimeZoneInfo.Utc;
+        var dauByDate = activeUsers
+            .GroupBy(a => ChatStatsIds.LocalDateOf(a.Date, a.Slot, zone))
+            .ToDictionary(g => g.Key, g => g.Select(a => a.UserId).Distinct().Count());
+        var globalByDate = globals
+            .GroupBy(g => ChatStatsIds.LocalDateOf(g.Date, g.Slot, zone))
+            .ToDictionary(g => g.Key, g => new GlobalDailyStats
+            {
+                Id = ChatStatsIds.Day(g.Key), Date = g.Key,
+                Messages = g.Sum(x => x.Messages), TopicsCreated = g.Sum(x => x.TopicsCreated),
+                PromptTokens = g.Sum(x => x.PromptTokens), CompletionTokens = g.Sum(x => x.CompletionTokens),
+            });
 
         var daily = new List<OverviewDay>();
         for (var d = start; d <= end; d = d.AddDays(1))

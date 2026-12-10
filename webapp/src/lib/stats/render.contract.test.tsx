@@ -11,7 +11,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|"
 
 describe("components rendered from real backend JSON", () => {
     it("profile tiles show the backend totals", () => {
-        const t = text(renderToStaticMarkup(<ProfileChatStats stats={myChatStatsSchema.parse(me)}/>));
+        const t = text(renderToStaticMarkup(<ProfileChatStats stats={myChatStatsSchema.parse(me)} today="2026-12-10"/>));
         expect(t).toContain("|Chats|2|");
         expect(t).toContain("|Messages|4|");
         expect(t).toContain("|Tokens|504|"); // 177 + 327
@@ -20,7 +20,7 @@ describe("components rendered from real backend JSON", () => {
     });
 
     it("profile with no data shows the empty state, not zeros", () => {
-        const t = text(renderToStaticMarkup(<ProfileChatStats stats={myChatStatsSchema.parse(meEmpty)}/>));
+        const t = text(renderToStaticMarkup(<ProfileChatStats stats={myChatStatsSchema.parse(meEmpty)} today="2026-12-10"/>));
         expect(t).toContain("No chats yet");
         expect(t).not.toContain("Favourite model");
     });

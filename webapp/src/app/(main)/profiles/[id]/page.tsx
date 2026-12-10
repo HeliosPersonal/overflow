@@ -5,6 +5,8 @@ import {notFound} from "next/navigation";
 import ProfileDetailed from "@/app/(main)/profiles/[id]/ProfileDetailed";
 import ProfileChatStats from "@/app/(main)/profiles/[id]/ProfileChatStats";
 import {auth} from "@/auth";
+import {getEffectiveZone} from "@/lib/time/server";
+import {todayInZone} from "@/lib/time/zone";
 
 type Params = Promise<{id: string}>
 export default async function Page({params}: {params: Params}) {
@@ -29,7 +31,7 @@ export default async function Page({params}: {params: Params}) {
     if (currentUserProfile) {
         const {data: stats, error: statsError} = await getMyChatStats();
         statsSlot = stats
-            ? <ProfileChatStats stats={stats}/>
+            ? <ProfileChatStats stats={stats} today={todayInZone(await getEffectiveZone())}/>
             : <p className="text-sm text-foreground-500">{statsError?.message ?? "Chat statistics are unavailable right now."}</p>;
     }
 
