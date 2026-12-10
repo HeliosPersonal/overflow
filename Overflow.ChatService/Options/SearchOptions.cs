@@ -15,4 +15,10 @@ public sealed class SearchOptions
     [Range(8, 1000)] public int MaxQueryChars { get; set; } = 256;
     /// <summary>Attempted web_search calls allowed per reply, counted before quota or provider are touched.</summary>
     [Range(1, 10)] public int MaxCallsPerReply { get; set; } = 3;
+    /// <summary>How many of the top results per search have their page text fetched for the model (0 disables page reading).</summary>
+    [Range(0, 5)] public int PageReadCount { get; set; } = 2;
+    /// <summary>Maximum characters of extracted page text handed to the model per page.</summary>
+    [Range(200, 20_000)] public int PageChars { get; set; } = 3000;
+    /// <summary>Overall time budget for fetching the pages of one search.</summary>
+    [Range(1, 30)] public int PageTimeoutSeconds { get; set; } = 6;
 }

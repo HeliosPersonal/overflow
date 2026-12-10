@@ -244,3 +244,21 @@ public sealed class FakeHostLifetime : Microsoft.Extensions.Hosting.IHostApplica
     public CancellationToken ApplicationStopped => CancellationToken.None;
     public void StopApplication() => _stopping.Cancel();
 }
+
+public sealed class FakePageReader : IPageReader
+{
+    public Dictionary<string, string?> Pages { get; } = [];
+    public List<string> Requested { get; } = [];
+    public Func<CancellationToken, Task>? OnRead { get; set; }
+
+    public async Task<string?> ReadAsync(string url, int maxChars, CancellationToken ct)
+    {
+        Requested.Add(url);
+        if (OnRead is not null)
+        {
+            await OnRead(ct);
+        }
+
+        return Pages.GetValueOrDefault(url);
+    }
+}
