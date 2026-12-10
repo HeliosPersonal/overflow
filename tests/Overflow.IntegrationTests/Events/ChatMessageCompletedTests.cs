@@ -51,20 +51,20 @@ public class ChatMessageCompletedTests(MessagingFixture fx)
 
         await PublishViaOutboxAsync(evt);
 
-        var day = DateOnly.FromDateTime(evt.Completed);
+        var (day, slot) = ChatStatsIds.SlotOf(evt.Completed);
         await Eventually.AssertAsync(async () =>
         {
             await using var q = fx.StatsStore.QuerySession();
-            var daily = await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day));
+            var daily = await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day, slot));
             Assert.NotNull(daily);
             Assert.Equal(1, daily.Messages);
             Assert.Equal(11, daily.PromptTokens);
             Assert.Equal(22, daily.CompletionTokens);
             Assert.Equal(1, daily.ByModel[model]);
 
-            var modelDaily = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day));
+            var modelDaily = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day, slot));
             Assert.Equal(1, modelDaily!.Completed);
-            Assert.NotNull(await q.LoadAsync<DailyActiveUser>(ChatStatsIds.ActiveUser(user, day)));
+            Assert.NotNull(await q.LoadAsync<DailyActiveUser>(ChatStatsIds.ActiveUser(user, day, slot)));
 
             var stream = await q.Events.FetchStreamAsync(user);
             var stored = Assert.IsType<ChatMessageCompleted>(Assert.Single(stream).Data);

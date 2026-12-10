@@ -2,12 +2,15 @@ using Overflow.StatsService.Features.Chat;
 
 namespace Overflow.StatsService.Models;
 
-/// <summary>Id = <c>modelId:yyyy-MM-dd</c>. Histograms use <see cref="LatencyHistogram.UpperBoundsMs"/> (+ overflow bucket).</summary>
-public class ModelDailyStats
+/// <summary>Id = <c>modelId:yyyy-MM-dd:slot</c> (one document per 15-minute UTC slot). Histograms use <see cref="LatencyHistogram.UpperBoundsMs"/> (+ overflow bucket).</summary>
+public class ModelDailyStats : ISlotted
 {
     public required string Id { get; set; }
     public required string ModelId { get; set; }
+    /// <summary>UTC date of the slot.</summary>
     public DateOnly Date { get; set; }
+    /// <summary>15-minute slot of the UTC day, 0..95 (see <see cref="ChatStatsIds.SlotOf"/>).</summary>
+    public int Slot { get; set; }
 
     public int Completed { get; set; }
     public int Stopped { get; set; }

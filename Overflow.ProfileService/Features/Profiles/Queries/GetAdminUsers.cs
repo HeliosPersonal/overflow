@@ -35,7 +35,7 @@ public class GetAdminUsersHandler(ProfileDbContext db)
 
         var result = await query
             .Select(x => new ProfileDto(x.Id, x.DisplayName, x.Email, x.Description, x.AvatarUrl,
-                x.JoinedAt, x.ThemePreference))
+                x.JoinedAt, x.ThemePreference, x.TimeZone))
             .ToPaginatedListAsync(paginationRequest);
 
         return result;

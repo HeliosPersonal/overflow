@@ -21,6 +21,9 @@ public class ChatStatsAggregatorTests
         int up = 0, int down = 0) =>
         new() { Id = $"{id}:{d}", ModelId = id, Date = d, Completed = completed, Stopped = stopped, Failed = failed, Up = up, Down = down };
 
+    private static DailyActiveUser Dau(string user, DateOnly d, int slot = 0) =>
+        new() { Id = $"{d}:{slot}:{user}", UserId = user, Date = d, Slot = slot };
+
     // ── user ──
 
     [Fact]
@@ -119,7 +122,7 @@ public class ChatStatsAggregatorTests
             new GlobalDailyStats { Id = "1", Date = D1, Messages = 5, TopicsCreated = 2, PromptTokens = 100, CompletionTokens = 200 },
             new GlobalDailyStats { Id = "3", Date = D3, Messages = 1, TopicsCreated = 0, PromptTokens = 1, CompletionTokens = 2 },
         };
-        var dau = new[] { D1, D1, D3 };
+        var dau = new[] { Dau("u1", D1), Dau("u2", D1), Dau("u1", D3) };
         var models = new[] { Model("a", D1, completed: 3), Model("b", D3, completed: 1, stopped: 1) };
 
         var r = ChatStatsAggregator.SummarizeOverview(globals, dau, models, D1, D3);

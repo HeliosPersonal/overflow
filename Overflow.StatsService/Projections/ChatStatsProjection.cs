@@ -13,40 +13,40 @@ public partial class ChatStatsProjection : EventProjection
     public async Task Project(IEvent<ChatMessageCompleted> ev, IDocumentOperations ops, CancellationToken ct)
     {
         var e = ev.Data;
-        var day = ChatStatsIds.DayOf(e.Completed);
+        var (day, slot) = ChatStatsIds.SlotOf(e.Completed);
         var modelKey = ChatStatsIds.ModelKey(e.ModelId);
 
-        var user = await LoadOr(ops, ChatStatsIds.UserDaily(e.UserId, day), ct,
-            id => new UserDailyChatStats { Id = id, UserId = e.UserId, Date = day });
+        var user = await LoadOr(ops, ChatStatsIds.UserDaily(e.UserId, day, slot), ct,
+            id => new UserDailyChatStats { Id = id, UserId = e.UserId, Date = day, Slot = slot });
         ChatStatsApplier.Apply(user, e);
         ops.Store(user);
 
-        var model = await LoadOr(ops, ChatStatsIds.ModelDaily(modelKey, day), ct,
-            id => new ModelDailyStats { Id = id, ModelId = modelKey, Date = day });
+        var model = await LoadOr(ops, ChatStatsIds.ModelDaily(modelKey, day, slot), ct,
+            id => new ModelDailyStats { Id = id, ModelId = modelKey, Date = day, Slot = slot });
         ChatStatsApplier.Apply(model, e);
         ops.Store(model);
 
-        var global = await LoadOr(ops, ChatStatsIds.GlobalDaily(day), ct,
-            id => new GlobalDailyStats { Id = id, Date = day });
+        var global = await LoadOr(ops, ChatStatsIds.GlobalDaily(day, slot), ct,
+            id => new GlobalDailyStats { Id = id, Date = day, Slot = slot });
         ChatStatsApplier.Apply(global, e);
         ops.Store(global);
 
         // Blind upsert: the marker carries no counters.
-        ops.Store(new DailyActiveUser { Id = ChatStatsIds.ActiveUser(e.UserId, day), UserId = e.UserId, Date = day });
+        ops.Store(new DailyActiveUser { Id = ChatStatsIds.ActiveUser(e.UserId, day, slot), UserId = e.UserId, Date = day, Slot = slot });
     }
 
     public async Task Project(IEvent<ChatTopicCreated> ev, IDocumentOperations ops, CancellationToken ct)
     {
         var e = ev.Data;
-        var day = ChatStatsIds.DayOf(e.Created);
+        var (day, slot) = ChatStatsIds.SlotOf(e.Created);
 
-        var user = await LoadOr(ops, ChatStatsIds.UserDaily(e.UserId, day), ct,
-            id => new UserDailyChatStats { Id = id, UserId = e.UserId, Date = day });
+        var user = await LoadOr(ops, ChatStatsIds.UserDaily(e.UserId, day, slot), ct,
+            id => new UserDailyChatStats { Id = id, UserId = e.UserId, Date = day, Slot = slot });
         ChatStatsApplier.Apply(user, e);
         ops.Store(user);
 
-        var global = await LoadOr(ops, ChatStatsIds.GlobalDaily(day), ct,
-            id => new GlobalDailyStats { Id = id, Date = day });
+        var global = await LoadOr(ops, ChatStatsIds.GlobalDaily(day, slot), ct,
+            id => new GlobalDailyStats { Id = id, Date = day, Slot = slot });
         ChatStatsApplier.Apply(global, e);
         ops.Store(global);
     }
@@ -54,11 +54,11 @@ public partial class ChatStatsProjection : EventProjection
     public async Task Project(IEvent<ChatMessageRated> ev, IDocumentOperations ops, CancellationToken ct)
     {
         var e = ev.Data;
-        var day = ChatStatsIds.DayOf(e.Rated);
+        var (day, slot) = ChatStatsIds.SlotOf(e.Rated);
         var modelKey = ChatStatsIds.ModelKey(e.ModelId);
 
-        var model = await LoadOr(ops, ChatStatsIds.ModelDaily(modelKey, day), ct,
-            id => new ModelDailyStats { Id = id, ModelId = modelKey, Date = day });
+        var model = await LoadOr(ops, ChatStatsIds.ModelDaily(modelKey, day, slot), ct,
+            id => new ModelDailyStats { Id = id, ModelId = modelKey, Date = day, Slot = slot });
         ChatStatsApplier.Apply(model, e);
         ops.Store(model);
     }

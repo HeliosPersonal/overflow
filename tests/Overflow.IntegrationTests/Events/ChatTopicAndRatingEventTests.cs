@@ -40,7 +40,7 @@ public class ChatTopicAndRatingEventTests(MessagingFixture fx)
             var stored = Assert.IsType<ChatTopicCreated>(Assert.Single(await q.Events.FetchStreamAsync(user)).Data);
             Assert.Equal(result.Value.Id, stored.TopicId);
             Assert.Equal(FakeModelRegistry.ModelId, stored.ModelId);
-            Assert.Equal(1, (await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, Today)))!.TopicsCreated);
+            Assert.Equal(1, (await q.Query<UserDailyChatStats>().Where(x => x.UserId == user && x.Date == Today).ToListAsync()).Sum(x => x.TopicsCreated));
         });
     }
 
@@ -83,7 +83,7 @@ public class ChatTopicAndRatingEventTests(MessagingFixture fx)
             Assert.Equal(reply.Id, stored.MessageId);
             Assert.Null(stored.Previous);
             Assert.Equal(ChatRating.Up, stored.Current); // nullable enum survives the round trip
-            Assert.Equal(1, (await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, Today)))!.Up);
+            Assert.Equal(1, (await q.Query<ModelDailyStats>().Where(x => x.ModelId == model && x.Date == Today).ToListAsync()).Sum(x => x.Up));
         });
     }
 }

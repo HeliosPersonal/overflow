@@ -43,6 +43,26 @@ public class ChatStatsQueryTests(MartenFixture fx)
     }
 
     [DockerFact]
+    public async Task MyStats_UsesTheViewersTimeZoneForTodayAndDays()
+    {
+        // 22:24 UTC on 9 Mar 2032 is already 00:24 on 10 Mar in Kyiv.
+        var utcDay = new DateOnly(2032, 3, 9);
+        var me = $"u-{Guid.NewGuid():N}";
+        await Seed(new UserDailyChatStats
+        {
+            Id = ChatStatsIds.UserDaily(me, utcDay, 89), UserId = me, Date = utcDay, Slot = 89, Messages = 2, ByModel = { ["a"] = 2 },
+        });
+        var now = new FixedTimeProvider(new DateTimeOffset(2032, 3, 9, 22, 30, 0, TimeSpan.Zero));
+
+        await using var q = fx.Store.QuerySession();
+        var utc = await new GetMyChatStatsHandler(q, now).Handle(new GetMyChatStatsQuery(me, 7), default);
+        var kyiv = await new GetMyChatStatsHandler(q, now).Handle(new GetMyChatStatsQuery(me, 7, "Europe/Kyiv"), default);
+
+        Assert.Equal(new DateOnly(2032, 3, 9), Assert.Single(utc.Daily).Date);
+        Assert.Equal(new DateOnly(2032, 3, 10), Assert.Single(kyiv.Daily).Date);
+    }
+
+    [DockerFact]
     public async Task AdminOverview_ZeroFillsAndCountsDau()
     {
         var today = new DateOnly(2032, 4, 10);

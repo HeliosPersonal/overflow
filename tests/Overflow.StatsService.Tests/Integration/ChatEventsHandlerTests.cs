@@ -27,7 +27,7 @@ public class ChatEventsHandlerTests(MartenFixture fx)
         var events = await q.Events.FetchStreamAsync(user);
         Assert.Single(events);
         Assert.IsType<ChatMessageCompleted>(events[0].Data);
-        Assert.Equal(1, (await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, new DateOnly(2031, 4, 1))))!.Messages);
+        Assert.Equal(1, (await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, new DateOnly(2031, 4, 1), ChatStatsIds.SlotOf(at).Slot)))!.Messages);
     }
 
     [DockerFact]
@@ -64,7 +64,7 @@ public class ChatEventsHandlerTests(MartenFixture fx)
         var user = $"u-{Guid.NewGuid():N}";
         var model = $"m-{Guid.NewGuid():N}";
         var at = new DateTime(2031, 4, 3, 9, 0, 0, DateTimeKind.Utc);
-        var day = new DateOnly(2031, 4, 3);
+        var (day, slot) = ChatStatsIds.SlotOf(at);
         var gate = Gate;
 
         await Task.WhenAll(Enumerable.Range(0, 20).Select(async _ =>
@@ -74,8 +74,8 @@ public class ChatEventsHandlerTests(MartenFixture fx)
         }));
 
         await using var q = fx.Store.QuerySession();
-        var u = await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day));
-        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day));
+        var u = await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day, slot));
+        var m = await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day, slot));
         Assert.Equal(20, u!.Messages);
         Assert.Equal(20, m!.Completed);
         Assert.Equal(20, m.LatencyBuckets.Sum());
@@ -87,7 +87,7 @@ public class ChatEventsHandlerTests(MartenFixture fx)
         var user = $"u-{Guid.NewGuid():N}";
         var model = $"m-{Guid.NewGuid():N}";
         var at = new DateTime(2031, 4, 4, 9, 0, 0, DateTimeKind.Utc);
-        var day = new DateOnly(2031, 4, 4);
+        var (day, slot) = ChatStatsIds.SlotOf(at);
         var evt = TestEvents.Completed(user, model, at: at);
         var envelope = TestEvents.NewEnvelope();
 
@@ -99,7 +99,7 @@ public class ChatEventsHandlerTests(MartenFixture fx)
 
         await using var q = fx.Store.QuerySession();
         Assert.Equal(2, (await q.Events.FetchStreamAsync(user)).Count);
-        Assert.Equal(2, (await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day)))!.Messages);
-        Assert.Equal(2, (await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day)))!.Completed);
+        Assert.Equal(2, (await q.LoadAsync<UserDailyChatStats>(ChatStatsIds.UserDaily(user, day, slot)))!.Messages);
+        Assert.Equal(2, (await q.LoadAsync<ModelDailyStats>(ChatStatsIds.ModelDaily(model, day, slot)))!.Completed);
     }
 }
