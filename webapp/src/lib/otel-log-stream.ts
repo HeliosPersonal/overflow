@@ -56,18 +56,21 @@ export function createOtelLogStream(otelLogger: OtelEmitter): Writable {
             try {
                 const line = (typeof chunk === 'string' ? chunk : chunk.toString()).trim();
                 if (line) {
-                    const { level, time, msg, trace_id, span_id, trace_flags, ...attrs } = JSON.parse(line);
+                    const { level, timestamp, time, message, msg, trace_id, span_id, trace_flags, ...attrs } = JSON.parse(line);
                     // pid/hostname are already part of the OTEL resource
                     delete attrs.pid;
                     delete attrs.hostname;
+                    delete attrs['service.name']; // already the OTEL resource service.name
+                    const eventTime = timestamp ?? time;
+                    const text = message ?? msg;
                     const levelNum: number = typeof level === 'number' ? level : 30;
 
                     otelLogger.emit({
                         severityNumber: pinoLevelToOtelSeverity(levelNum),
                         severityText: PINO_LEVEL_NAMES[levelNum] ?? String(level),
-                        body: typeof msg === 'string' ? msg : String(msg ?? ''),
+                        body: typeof text === 'string' ? text : String(text ?? ''),
                         attributes: attrs,
-                        timestamp: time ? new Date(time as string) : new Date(),
+                        timestamp: eventTime ? new Date(eventTime as string) : new Date(),
                         // Link this log record to the active trace so Grafana shows
                         // the "Logs" panel inside the trace view.
                         ...(trace_id ? { traceId: trace_id } : {}),
