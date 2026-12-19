@@ -121,7 +121,18 @@ patches:
   - target:
       kind: Deployment
       name: overflow-webapp
+    # По імені змінної, а не за індексом: індексний JSON-patch ламався, коли перед APP_ENV
+    # додавали нові змінні (SERVICE_VERSION отримував і value, і valueFrom).
     patch: |-
-      - op: replace
-        path: /spec/template/spec/containers/0/env/2/value
-        value: "staging"
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: overflow-webapp
+      spec:
+        template:
+          spec:
+            containers:
+              - name: overflow-webapp
+                env:
+                  - name: APP_ENV
+                    value: "staging"
