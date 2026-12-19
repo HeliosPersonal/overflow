@@ -121,7 +121,18 @@ patches:
   - target:
       kind: Deployment
       name: overflow-webapp
+    # Match the variable by name, not by index: an index-based JSON patch broke when new
+    # variables were added before APP_ENV (SERVICE_VERSION got both value and valueFrom).
     patch: |-
-      - op: replace
-        path: /spec/template/spec/containers/0/env/2/value
-        value: "staging"
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: overflow-webapp
+      spec:
+        template:
+          spec:
+            containers:
+              - name: overflow-webapp
+                env:
+                  - name: APP_ENV
+                    value: "staging"
