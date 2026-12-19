@@ -54,6 +54,8 @@ configMapGenerator:
     behavior: create
     literals:
       - aspnetcore-environment=Production
+      - deployment-environment=production
+      - service-version=SHA_REPLACED_BY_CICD
 
 labels:
   - pairs:

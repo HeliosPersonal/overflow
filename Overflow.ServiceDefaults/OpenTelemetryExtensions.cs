@@ -16,6 +16,8 @@ public static class OpenTelemetryExtensions
     public static TBuilder ConfigureOpenTelemetry<TBuilder>(this TBuilder builder)
         where TBuilder : IHostApplicationBuilder
     {
+        builder.ConfigureStandardConsoleLogging();
+
         // Add TraceId, SpanId, and ParentId to all log entries for distributed tracing
         builder.Logging.Configure(options =>
         {
@@ -29,6 +31,9 @@ public static class OpenTelemetryExtensions
         builder.Logging.AddFilter("System.Net.Http.HttpClient.OtlpTraceExporter.ClientHandler", LogLevel.Warning);
         builder.Logging.AddFilter("System.Net.Http.HttpClient.OtlpMetricExporter.LogicalHandler", LogLevel.Warning);
         builder.Logging.AddFilter("System.Net.Http.HttpClient.OtlpMetricExporter.ClientHandler", LogLevel.Warning);
+        // Polly logs every successful attempt and pipeline execution at Information, one pair per outgoing
+        // HTTP call. Retries and failures are logged at Warning and stay visible.
+        builder.Logging.AddFilter("Polly", LogLevel.Warning);
         // Services authenticate with JWT bearer only and use no DataProtection-backed features,
         // so the "keys not persisted" warning is noise on every pod start.
         builder.Logging.AddFilter("Microsoft.AspNetCore.DataProtection", LogLevel.Error);
@@ -48,6 +53,7 @@ public static class OpenTelemetryExtensions
 
                 resource.AddService(
                     serviceName: serviceName,
+                    serviceNamespace: "overflow",
                     serviceVersion: serviceVersion);
 
                 // Add standard resource attributes
@@ -56,11 +62,14 @@ public static class OpenTelemetryExtensions
                     ["host.name"] = Environment.MachineName,
                     // Lowercase to match the OTel semantic convention and Aspire's
                     // auto-injected OTEL_RESOURCE_ATTRIBUTES value, preventing duplicate
-                    // "production"/"Production" entries in the Aspire/Grafana dashboard.
-                    ["deployment.environment"] = builder.Environment.EnvironmentName.ToLowerInvariant()
+                    // "production"/"Production" entries in the Aspire dashboard.
+                    ["deployment.environment.name"] = builder.Environment.EnvironmentName.ToLowerInvariant()
                 };
 
                 resource.AddAttributes(attributes);
+
+                // Applied last so OTEL_SERVICE_NAME and OTEL_RESOURCE_ATTRIBUTES override the defaults above.
+                resource.AddEnvironmentVariableDetector();
             })
             .WithMetrics(metrics =>
             {
@@ -116,12 +125,32 @@ public static class OpenTelemetryExtensions
     }
 
     /// <summary>
+    /// Console logs: one JSON object per line (observability standard) unless running in Development
+    /// or <c>OVERFLOW_LOG_FORMAT=text</c>, which keeps the readable text format for local work.
+    /// </summary>
+    private static void ConfigureStandardConsoleLogging(this IHostApplicationBuilder builder)
+    {
+        var format = builder.Configuration["OVERFLOW_LOG_FORMAT"];
+        var useText = string.Equals(format, "text", StringComparison.OrdinalIgnoreCase)
+                      || (string.IsNullOrEmpty(format) && builder.Environment.IsDevelopment());
+        if (useText)
+        {
+            return;
+        }
+
+        var serviceName = builder.Configuration[ConfigurationKeys.OtelServiceName] ?? builder.Environment.ApplicationName;
+        builder.Logging.AddConsoleFormatter<StandardJsonConsoleFormatter, StandardJsonConsoleFormatterOptions>(
+            options => options.ServiceName = serviceName);
+        builder.Logging.AddConsole(options => options.FormatterName = StandardJsonConsoleFormatter.FormatterName);
+    }
+
+    /// <summary>
     /// Projects environment variables from appsettings EnvironmentVariables:Values section to top-level configuration.
     /// This is required for OpenTelemetry's UseOtlpExporter() which reads OTEL_EXPORTER_OTLP_* from top-level config.
     ///
-    /// Expected Infisical secrets (staging/production):
-    ///   OTEL_EXPORTER_OTLP_ENDPOINT — Grafana Cloud OTLP gateway URL (e.g. https://otlp-gateway-prod.grafana.net/otlp)
-    ///   OTEL_EXPORTER_OTLP_HEADERS  — Grafana Cloud auth header (e.g. Authorization=Bearer &lt;instance_id&gt;:&lt;api_key&gt;)
+    /// Environment variables (staging/production):
+    ///   OTEL_EXPORTER_OTLP_ENDPOINT — OTLP endpoint (in the cluster: the Grafana Alloy collector, http://grafana-alloy.monitoring.svc.cluster.local:4318)
+    ///   OTEL_EXPORTER_OTLP_HEADERS  — optional auth header for the endpoint
     ///   OTEL_EXPORTER_OTLP_PROTOCOL — Transport protocol (e.g. http/protobuf)
     ///
     /// In development, OTEL_EXPORTER_OTLP_ENDPOINT and OTEL_EXPORTER_OTLP_PROTOCOL are provided via

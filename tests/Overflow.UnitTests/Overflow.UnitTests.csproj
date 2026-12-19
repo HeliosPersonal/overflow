@@ -14,6 +14,7 @@
     <ItemGroup>
         <ProjectReference Include="..\..\Overflow.Common\Overflow.Common.csproj"/>
         <ProjectReference Include="..\..\Overflow.EstimationService\Overflow.EstimationService.csproj"/>
+        <ProjectReference Include="..\..\Overflow.ServiceDefaults\Overflow.ServiceDefaults.csproj"/>
     </ItemGroup>
 
 </Project>

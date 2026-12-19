@@ -13,6 +13,7 @@
  */
 
 import { createLogger } from '@/lib/logger';
+import { buildResourceAttributes } from '@/lib/otel-resource';
 
 const logger = createLogger('instrumentation');
 
@@ -76,9 +77,6 @@ async function initializeOpenTelemetry(): Promise<void> {
         const { OTLPMetricExporter } = await import('@opentelemetry/exporter-metrics-otlp-http');
         const { PeriodicExportingMetricReader } = await import('@opentelemetry/sdk-metrics');
         const { resourceFromAttributes } = await import('@opentelemetry/resources');
-        const { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } = await import('@opentelemetry/semantic-conventions');
-
-        const appEnv = process.env.APP_ENV ?? 'development';
         const headersRaw = process.env.OTEL_EXPORTER_OTLP_HEADERS ?? '';
 
         // Parse "Key=Value,Key2=Value2" header string
@@ -91,11 +89,7 @@ async function initializeOpenTelemetry(): Promise<void> {
         }
 
         const sdk = new NodeSDK({
-            resource: resourceFromAttributes({
-                [ATTR_SERVICE_NAME]: 'overflow-webapp',
-                [ATTR_SERVICE_VERSION]: process.env.npm_package_version ?? '1.0.0',
-                'deployment.environment': appEnv,
-            }),
+            resource: resourceFromAttributes(buildResourceAttributes()),
             traceExporter: new OTLPTraceExporter({
                 url: `${endpoint}/v1/traces`,
                 headers,
@@ -157,7 +151,6 @@ async function initializeOtelLogging(): Promise<void> {
         const { OTLPLogExporter } = await import('@opentelemetry/exporter-logs-otlp-http');
         const { LoggerProvider, BatchLogRecordProcessor } = await import('@opentelemetry/sdk-logs');
         const { resourceFromAttributes } = await import('@opentelemetry/resources');
-        const { ATTR_SERVICE_NAME } = await import('@opentelemetry/semantic-conventions');
         const { createOtelLogStream } = await import('./lib/otel-log-stream');
         const { addOtelStream } = await import('./lib/logger.node');
 
@@ -171,13 +164,8 @@ async function initializeOtelLogging(): Promise<void> {
             }
         }
 
-        const appEnv = process.env.APP_ENV ?? 'production';
-
         const provider = new LoggerProvider({
-            resource: resourceFromAttributes({
-                [ATTR_SERVICE_NAME]: 'overflow-webapp',
-                'deployment.environment': appEnv,
-            }),
+            resource: resourceFromAttributes(buildResourceAttributes()),
             processors: [
                 new BatchLogRecordProcessor({
                     exporter: new OTLPLogExporter({ url: `${endpoint}/v1/logs`, headers }),

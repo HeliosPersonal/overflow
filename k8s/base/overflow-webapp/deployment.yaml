@@ -34,6 +34,21 @@ spec:
               containerPort: 3000
               protocol: TCP
           env:
+            # Observability standard: service identity and resource attributes
+            - name: OTEL_SERVICE_NAME
+              value: "overflow-webapp"
+            - name: DEPLOYMENT_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: deployment-environment
+            - name: SERVICE_VERSION
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: service-version
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.namespace=overflow,deployment.environment.name=$(DEPLOYMENT_ENVIRONMENT),service.version=$(SERVICE_VERSION)"
             # Node.js environment configuration
             - name: NODE_ENV
               value: "production"

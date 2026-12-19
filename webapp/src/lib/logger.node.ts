@@ -13,6 +13,7 @@ import pino from 'pino';
 import type { Writable } from 'stream';
 import { trace } from '@opentelemetry/api';
 import { _setLogger } from './logger';
+import { productionLogOptions } from './log-format';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -37,8 +38,7 @@ export function addOtelStream(otelStream: Writable): void {
         {
             level: process.env.LOG_LEVEL ?? 'info',
             serializers: pino.stdSerializers,
-            formatters: { level: (label: string) => ({ level: label }) },
-            timestamp: pino.stdTimeFunctions.isoTime,
+            ...productionLogOptions(),
             // Inject active OTEL span context into every log record so logs are
             // correlated with traces in Grafana (trace_id / span_id fields).
             mixin() {
