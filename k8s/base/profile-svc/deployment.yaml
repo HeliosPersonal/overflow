@@ -30,6 +30,21 @@ spec:
             - configMapRef:
                 name: overflow-infra-config
           env:
+            # Observability standard: service identity and resource attributes
+            - name: OTEL_SERVICE_NAME
+              value: "overflow-profile"
+            - name: DEPLOYMENT_ENVIRONMENT
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: deployment-environment
+            - name: SERVICE_VERSION
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: service-version
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "service.namespace=overflow,deployment.environment.name=$(DEPLOYMENT_ENVIRONMENT),service.version=$(SERVICE_VERSION)"
             - name: ASPNETCORE_HTTP_PORTS
               value: "8080"
             - name: ASPNETCORE_ENVIRONMENT

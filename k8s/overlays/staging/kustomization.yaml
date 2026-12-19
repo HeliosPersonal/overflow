@@ -82,6 +82,8 @@ configMapGenerator:
     behavior: create
     literals:
       - aspnetcore-environment=Staging  # Sets ASPNETCORE_ENVIRONMENT for .NET
+      - deployment-environment=staging
+      - service-version=SHA_REPLACED_BY_CICD
 
 # ====================================================================================
 # LABELS

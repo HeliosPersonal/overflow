@@ -331,6 +331,7 @@ jobs:
         run: |
           sed -i "s/GITHUB_USERNAME/${{ steps.setup.outputs.owner_lc }}/g" kustomization.yaml
           sed -i "s|newTag: SHA_REPLACED_BY_CICD|newTag: ${{ env.IMAGE_TAG }}|g" kustomization.yaml
+          sed -i "s|service-version=SHA_REPLACED_BY_CICD|service-version=${{ env.IMAGE_TAG }}|g" kustomization.yaml
 
       - name: 🔐 Inject secrets
         working-directory: ./k8s/overlays/${{ env.OVERLAY }}
@@ -460,6 +461,7 @@ jobs:
         run: |
           sed -i "s/GITHUB_USERNAME/${{ steps.setup.outputs.owner_lc }}/g" kustomization.yaml
           sed -i "s|newTag: SHA_REPLACED_BY_CICD|newTag: ${{ env.IMAGE_TAG }}|g" kustomization.yaml
+          sed -i "s|service-version=SHA_REPLACED_BY_CICD|service-version=${{ env.IMAGE_TAG }}|g" kustomization.yaml
 
       - name: 🔐 Inject secrets
         working-directory: ./k8s/overlays/${{ env.OVERLAY }}

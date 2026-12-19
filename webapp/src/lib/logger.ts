@@ -1,4 +1,5 @@
 import pino, { type Logger } from 'pino';
+import { productionLogOptions } from './log-format';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -42,10 +43,7 @@ function getGlobalLogger(): Logger {
                         options: { colorize: true, translateTime: 'HH:MM:ss.l', ignore: 'pid,hostname' },
                     },
                 }
-                : {
-                    formatters: { level: (label: string) => ({ level: label }) },
-                    timestamp: pino.stdTimeFunctions.isoTime,
-                }),
+                : productionLogOptions()),
         });
     }
     return globalStore()[LOGGER_KEY] as Logger;
