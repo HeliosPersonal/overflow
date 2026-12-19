@@ -121,8 +121,8 @@ patches:
   - target:
       kind: Deployment
       name: overflow-webapp
-    # По імені змінної, а не за індексом: індексний JSON-patch ламався, коли перед APP_ENV
-    # додавали нові змінні (SERVICE_VERSION отримував і value, і valueFrom).
+    # Match the variable by name, not by index: an index-based JSON patch broke when new
+    # variables were added before APP_ENV (SERVICE_VERSION got both value and valueFrom).
     patch: |-
       apiVersion: apps/v1
       kind: Deployment
