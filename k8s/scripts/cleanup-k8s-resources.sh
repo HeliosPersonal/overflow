@@ -1,6 +1,10 @@
 #!/bin/bash
 # Kubernetes Resource Cleanup Script
-# Removes stale resources left over after deployments.
+# Removes stale Overflow resources left over after deployments.
+#
+# The namespace is shared with other applications, so only objects whose `app`
+# label is in OVERFLOW_APPS are ever selected. A new Overflow service must be
+# added there.
 #
 # What it cleans:
 #   1. ReplicaSets with 0 desired replicas (old rollout history)
@@ -33,6 +37,10 @@ if [ "$DRY_RUN" = "--dry-run" ]; then
 else
     DRY=false
 fi
+
+# The `app` pod label of every Deployment in k8s/base (checked by the test script)
+OVERFLOW_APPS="chat-svc,estimation-svc,notification-svc,overflow-webapp,profile-svc,searxng,stats-svc"
+SELECTOR="app in ($OVERFLOW_APPS)"
 
 echo "🧹 Cleanup: $NAMESPACE"
 echo "========================="
@@ -69,7 +77,7 @@ while IFS= read -r RS_NAME; do
 
     delete "replicaset" "$RS_NAME" "0 desired replicas, no live pods"
     CLEANED=$((CLEANED+1))
-done < <(kubectl get rs -n "$NAMESPACE" --no-headers 2>/dev/null \
+done < <(kubectl get rs -n "$NAMESPACE" -l "$SELECTOR" --no-headers 2>/dev/null \
     | awk '$2 == "0" {print $1}')
 
 echo "  → cleaned $CLEANED replicaset(s)"
@@ -85,7 +93,7 @@ while IFS= read -r POD; do
     [ -z "$POD" ] && continue
     delete "pod" "$POD" "failed/evicted"
     CLEANED=$((CLEANED+1))
-done < <(kubectl get pods -n "$NAMESPACE" --no-headers 2>/dev/null \
+done < <(kubectl get pods -n "$NAMESPACE" -l "$SELECTOR" --no-headers 2>/dev/null \
     | awk '$3 == "Failed" || $3 == "Evicted" {print $1}')
 
 echo "  → cleaned $CLEANED pod(s)"
@@ -111,7 +119,7 @@ while IFS=' ' read -r JOB_NAME COMPLETE_TIME; do
         delete "job" "$JOB_NAME" "completed ${AGE_HOURS}h ago"
         CLEANED=$((CLEANED+1))
     fi
-done < <(kubectl get jobs -n "$NAMESPACE" \
+done < <(kubectl get jobs -n "$NAMESPACE" -l "$SELECTOR" \
     -o jsonpath='{range .items[?(@.status.succeeded==1)]}{.metadata.name}{" "}{.status.completionTime}{"\n"}{end}' \
     2>/dev/null)
 
