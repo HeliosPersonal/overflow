@@ -108,6 +108,8 @@ The `cleanup-k8s-resources.sh` script automatically removes old Kubernetes resou
 - **Pods:** Failed or Evicted pods
 - **Jobs:** Completed Jobs older than 1 hour
 
+The namespaces are shared with other applications, so only objects labelled `app=<Overflow service>` are selected. Add a new service to `OVERFLOW_APPS` in the script; `./k8s/scripts/cleanup-k8s-resources.test.sh` fails until you do, and needs no cluster.
+
 **When it runs:**
 - After every deployment in CI/CD
 - Can be run manually: `./k8s/scripts/cleanup-k8s-resources.sh apps-staging`
