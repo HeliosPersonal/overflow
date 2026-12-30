@@ -12,25 +12,19 @@ state and provisions Overflow's own slice of each shared service.
 |---|---|
 | **PostgreSQL databases** | `staging_profiles`, `staging_stats`, `staging_chats`, `staging_estimations`, `production_*` variants |
 | **TLS Secret** | Copies `cloudflare-origin` from `infra-production` → `apps-staging` + `apps-production` |
-| **ConfigMaps** | `overflow-infra-config` in `apps-staging` and `apps-production` with all connection strings pre-assembled |
+| **ConfigMaps** | `overflow-infra-config` in `apps-staging` and `apps-production` with non-secret settings |
 
 > **RabbitMQ vhosts** (`overflow-staging`, `overflow-production`) are **not** managed by Terraform.
 > Create them once on a fresh cluster — see [Fresh cluster setup](#fresh-cluster-setup) below.
 
 ### ConfigMap keys injected into pods
 
-All `.NET` services mount `overflow-infra-config` via `envFrom`. ASP.NET Core's environment variable
-provider replaces `__` with `:` (e.g. `CONNECTION_STRINGS__CHAT_DB` → `ConnectionStrings:CHAT_DB`).
-In staging/production, Infisical loads the same keys and applies PascalCase conversion
-(`ConnectionStrings:ChatDb`) which takes precedence. .NET config is case-insensitive.
+All `.NET` services mount `overflow-infra-config` via `envFrom`. It holds **no secrets**: connection strings
+(`CONNECTION_STRINGS__*`) come from Infisical path `/app/connections`. The PostgreSQL roles in those
+connection strings are set up by [`k8s/scripts/db-roles.sh`](../k8s/README.md#database-roles).
 
 | Key | Description |
 |---|---|
-| `CONNECTION_STRINGS__PROFILE_DB` | Postgres — profile-svc |
-| `CONNECTION_STRINGS__STAT_DB` | Postgres — stats-svc (Marten) |
-| `CONNECTION_STRINGS__CHAT_DB` | Postgres — chat-svc |
-| `CONNECTION_STRINGS__ESTIMATION_DB` | Postgres — estimation-svc |
-| `CONNECTION_STRINGS__MESSAGING` | RabbitMQ AMQP URL with overflow vhost |
 | `KEYCLOAK_OPTIONS__URL` | Keycloak internal URL |
 | `KEYCLOAK_OPTIONS__REALM` | `overflow-staging` / `overflow` |
 | `KEYCLOAK_OPTIONS__AUDIENCE` | `overflow-staging` / `overflow` |
@@ -104,7 +98,7 @@ cd terraform
 # First time only
 cp terraform.tfvars.example terraform.tfvars
 touch terraform.secret.tfvars && chmod 600 terraform.secret.tfvars
-# Fill in: pg_password, rabbit_password
+# Fill in: pg_password
 
 terraform init
 terraform plan  -var-file="terraform.secret.tfvars"
@@ -153,7 +147,6 @@ Set these on the **overflow** repository under `Settings → Secrets and variabl
 | Secret | Description |
 |---|---|
 | `PG_PASSWORD` | PostgreSQL admin password |
-| `RABBIT_PASSWORD` | RabbitMQ admin password |
 
 ### App secrets
 
@@ -163,7 +156,7 @@ Set these on the **overflow** repository under `Settings → Secrets and variabl
 | `INFISICAL_CLIENT_ID` | Infisical machine identity client ID |
 | `INFISICAL_CLIENT_SECRET` | Infisical machine identity client secret |
 
-> **TL;DR** — copy `ARM_*`, `PG_PASSWORD`, `RABBIT_PASSWORD` from
+> **TL;DR** — copy `ARM_*` and `PG_PASSWORD` from
 > `infrastructure-helios`. Add `INFISICAL_*` for your Infisical project.
 
 ---
@@ -174,7 +167,7 @@ Set these on the **overflow** repository under `Settings → Secrets and variabl
 |---|---|
 | `provider.tf` | Backend (azurerm), providers (kubernetes, null) |
 | `data.tf` | Remote state from infrastructure-helios + locals |
-| `variables.tf` | `pg_password`, `rabbit_password`, `kubeconfig_path` |
+| `variables.tf` | `pg_password`, `kubeconfig_path` |
 | `main.tf` | TLS secret copies, null_resource DB init (local-exec), ConfigMaps |
 | `outputs.tf` | `staging_config`, `production_config`, domain outputs |
 | `terraform.tfvars.example` | Template — copy to `terraform.secret.tfvars` and fill in |

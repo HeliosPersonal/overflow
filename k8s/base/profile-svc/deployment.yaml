@@ -97,7 +97,7 @@ spec:
             failureThreshold: 12
           resources:
             requests:
-              memory: "128Mi"
-              cpu: "20m"
+              memory: "192Mi"
+              cpu: "50m"
             limits:
               memory: "512Mi"

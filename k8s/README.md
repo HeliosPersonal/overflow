@@ -326,3 +326,58 @@ For comprehensive infrastructure documentation, see:
 ---
 
 **Last Updated:** March 20, 2026
+
+## Database roles
+
+Each environment connects to the shared PostgreSQL as its own role, not as the `postgres` superuser.
+
+| Role | Owns |
+|---|---|
+| `overflow_staging` | `staging_profiles`, `staging_stats`, `staging_chats`, `staging_estimations` |
+| `overflow_production` | `production_profiles`, `production_stats`, `production_chats`, `production_estimations` |
+| `overflow_models` (no login; both roles are members) | `shared_chat_models` |
+
+`scripts/db-roles.sh` creates the roles and changes the owner of the databases and everything in them.
+The connection strings live in Infisical (`/app/connections`); the script does not touch them.
+
+### Before the change that removes the ConfigMap connection strings is merged
+
+1. Add `CONNECTION_STRINGS__MODELS_DB` to Infisical `/app/connections` in **both** `staging` and `production`:
+   the same value as that environment's `__CHAT_DB`, with `Database=shared_chat_models`. It was the only
+   connection string the services took from the ConfigMap, and a push to `development` applies Terraform to
+   both namespaces. Without it chat-svc starts and reports healthy, but the model catalog fails.
+2. Promote to `main` soon after. A push to `main` without the change writes the passwords back into both
+   ConfigMaps. Afterwards check the key names in each namespace:
+   `kubectl get configmap overflow-infra-config -n apps-production -o json | jq '.data | keys'`
+
+### Switching an environment (staging first)
+
+1. Generate a password (`openssl rand -hex 32`) and keep it in your password manager.
+2. Run `k8s/scripts/db-roles.sh staging apply`, preferably when the environment is quiet. Services keep
+   connecting as `postgres`, but each database is handed over in one transaction that briefly locks its
+   tables. It waits at most 5 s for a lock; if it times out, run it again. A deadlock can instead abort a
+   request that is in flight.
+3. In Infisical, environment `staging`, path `/app/connections`, set `Username=overflow_staging` and the new
+   password in `CONNECTION_STRINGS__PROFILE_DB`, `__STAT_DB`, `__CHAT_DB`, `__ESTIMATION_DB` and `__MODELS_DB`.
+4. Restart: `kubectl rollout restart deployment/profile-svc deployment/stats-svc deployment/chat-svc deployment/estimation-svc -n apps-staging`
+5. Run step 2 again. It hands over anything `postgres` created between steps 2 and 4.
+6. Check the rollout, the `/health` endpoints and the logs for `permission denied`. In `pg_stat_activity`,
+   `usename` for `datname LIKE 'staging_%'` should be `overflow_staging`.
+
+For production, repeat with `production`.
+
+### Rolling back
+
+1. In Infisical, restore the previous versions of the five connection strings (secret version history)
+   and restart the same deployments. This is enough: `postgres` can use the databases whoever owns them.
+2. Only if the ownership itself must be undone: `k8s/scripts/db-roles.sh <env> rollback`. It leaves
+   `shared_chat_models` and the roles in place, so the other environment is unaffected.
+
+### Later
+
+After a database reset, run `db-roles.sh <env> apply` **and then restart the four deployments** (step 4).
+`reset-*.sh` recreates the databases as `postgres` and starts the services at once; their migrations fail,
+only log it, and do not run again until a restart.
+
+For a new database, add it to `DATABASES` in `db-roles.sh`, then run `apply`.
+`apply` sets the role password each time, so enter the same one unless you are rotating it.

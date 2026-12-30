@@ -42,9 +42,8 @@ locals {
   namespace_infra      = data.terraform_remote_state.infra.outputs.namespace_infra_production # "infra-production"
 
   # ---------- PostgreSQL (shared, single instance) ----------
-  postgres_host              = data.terraform_remote_state.infra.outputs.postgres_host              # postgres.infra-production.svc.cluster.local
-  postgres_port              = data.terraform_remote_state.infra.outputs.postgres_port              # 5432
-  postgres_connection_string = data.terraform_remote_state.infra.outputs.postgres_connection_string # Host=...;Port=5432;Username=postgres
+  postgres_host = data.terraform_remote_state.infra.outputs.postgres_host # postgres.infra-production.svc.cluster.local
+  postgres_port = data.terraform_remote_state.infra.outputs.postgres_port # 5432
 
   # Database names per service, per environment
   pg_staging_dbs = {
@@ -66,10 +65,9 @@ locals {
   }
 
   # ---------- RabbitMQ (shared, single instance) ----------
-  rabbitmq_host              = data.terraform_remote_state.infra.outputs.rabbitmq_host              # rabbitmq.infra-production.svc.cluster.local
-  rabbitmq_amqp_port         = data.terraform_remote_state.infra.outputs.rabbitmq_amqp_port         # 5672
-  rabbitmq_management_port   = data.terraform_remote_state.infra.outputs.rabbitmq_management_port   # 15672
-  rabbitmq_connection_string = data.terraform_remote_state.infra.outputs.rabbitmq_connection_string # amqp://admin@...
+  rabbitmq_host            = data.terraform_remote_state.infra.outputs.rabbitmq_host            # rabbitmq.infra-production.svc.cluster.local
+  rabbitmq_amqp_port       = data.terraform_remote_state.infra.outputs.rabbitmq_amqp_port       # 5672
+  rabbitmq_management_port = data.terraform_remote_state.infra.outputs.rabbitmq_management_port # 15672
 
   # Overflow-specific vhosts (isolated from other projects on same broker)
   rabbitmq_vhost_staging    = "overflow-staging"

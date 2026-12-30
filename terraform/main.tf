@@ -6,10 +6,10 @@
 #   PostgreSQL    → 9 databases (staging + production × 4 services, plus 1 shared model catalog)
 #   RabbitMQ      → 2 vhosts (overflow-staging, overflow-production)
 #   TLS Secret    → copies cloudflare-origin cert to apps-staging / apps-production
-#   ConfigMaps    → Connection strings injected into apps-staging / apps-production
+#   ConfigMaps    → Keycloak and OpenTelemetry settings in apps-staging / apps-production
 #
-# Credentials (pg_password, rabbit_password) are supplied via
-# TF_VAR_* env vars in CI/CD and via terraform.secret.tfvars locally.
+# pg_password is supplied via TF_VAR_pg_password in CI/CD and via terraform.secret.tfvars
+# locally. It is used to create databases and is written to no Kubernetes object.
 # ====================================================================================
 
 
@@ -114,15 +114,10 @@ resource "null_resource" "create_postgres_databases" {
 # ====================================================================================
 # CONFIGMAP - STAGING (apps-staging)
 # ====================================================================================
-# Injects all infrastructure connection strings into the apps-staging namespace.
-# Keys use ASP.NET Core env-var hierarchy convention (__ = : separator).
-# Keys use SCREAMING_SNAKE_CASE to match Infisical naming convention, e.g.:
-#   CONNECTION_STRINGS__CHAT_DB  → IConfiguration["CONNECTION_STRINGS:CHAT_DB"]
-#   (.NET config is case-insensitive, so this maps to ConnectionStrings:ChatDb)
-# Exception: ConnectionStrings__modelsDb (see the note next to it in each ConfigMap).
+# Non-secret settings only. Pods mount this via envFrom.
 #
-# Pods mount this via envFrom so all keys become environment variables at startup.
-# Infisical secrets loaded later at runtime take precedence if they set the same key.
+# Never put a connection string or password here. Services read connection strings from Infisical
+# (/app/connections). The database roles they connect as are set up by k8s/scripts/db-roles.sh.
 # ====================================================================================
 
 resource "kubernetes_config_map_v1" "overflow_config_staging" {
@@ -137,20 +132,6 @@ resource "kubernetes_config_map_v1" "overflow_config_staging" {
   }
 
   data = {
-    # --- PostgreSQL connection strings (one per service database) ---
-    "CONNECTION_STRINGS__PROFILE_DB"    = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.profile};Password=${var.pg_password}"
-    "CONNECTION_STRINGS__STAT_DB"       = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.stats};Password=${var.pg_password}"
-    "CONNECTION_STRINGS__CHAT_DB"       = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.chat};Password=${var.pg_password}"
-    "CONNECTION_STRINGS__ESTIMATION_DB" = "${local.postgres_connection_string};Database=${local.pg_staging_dbs.estimation};Password=${var.pg_password}"
-
-    # Shared model catalog DB. Its key differs from the other DB keys on purpose: ConfigMap env vars
-    # use the plain env-var provider (no Infisical key conversion), so this must be ConnectionStrings__modelsDb
-    # to be read as GetConnectionString("modelsDb"). Infisical can still override it with CONNECTION_STRINGS__MODELS_DB.
-    "ConnectionStrings__modelsDb" = "${local.postgres_connection_string};Database=${local.pg_shared_dbs.models};Password=${var.pg_password}"
-
-    # --- RabbitMQ (overflow-staging vhost) ---
-    "CONNECTION_STRINGS__MESSAGING" = "amqp://admin:${var.rabbit_password}@${local.rabbitmq_host}:${local.rabbitmq_amqp_port}/${local.rabbitmq_vhost_staging}"
-
     # --- Keycloak ---
     "KEYCLOAK_OPTIONS__URL"      = local.keycloak_internal_url
     "KEYCLOAK_OPTIONS__REALM"    = "overflow-staging"
@@ -183,20 +164,6 @@ resource "kubernetes_config_map_v1" "overflow_config_production" {
   }
 
   data = {
-    # --- PostgreSQL ---
-    "CONNECTION_STRINGS__PROFILE_DB"    = "${local.postgres_connection_string};Database=${local.pg_production_dbs.profile};Password=${var.pg_password}"
-    "CONNECTION_STRINGS__STAT_DB"       = "${local.postgres_connection_string};Database=${local.pg_production_dbs.stats};Password=${var.pg_password}"
-    "CONNECTION_STRINGS__CHAT_DB"       = "${local.postgres_connection_string};Database=${local.pg_production_dbs.chat};Password=${var.pg_password}"
-    "CONNECTION_STRINGS__ESTIMATION_DB" = "${local.postgres_connection_string};Database=${local.pg_production_dbs.estimation};Password=${var.pg_password}"
-
-    # Shared model catalog DB. Its key differs from the other DB keys on purpose: ConfigMap env vars
-    # use the plain env-var provider (no Infisical key conversion), so this must be ConnectionStrings__modelsDb
-    # to be read as GetConnectionString("modelsDb"). Infisical can still override it with CONNECTION_STRINGS__MODELS_DB.
-    "ConnectionStrings__modelsDb" = "${local.postgres_connection_string};Database=${local.pg_shared_dbs.models};Password=${var.pg_password}"
-
-    # --- RabbitMQ (overflow-production vhost) ---
-    "CONNECTION_STRINGS__MESSAGING" = "amqp://admin:${var.rabbit_password}@${local.rabbitmq_host}:${local.rabbitmq_amqp_port}/${local.rabbitmq_vhost_production}"
-
     # --- Keycloak ---
     "KEYCLOAK_OPTIONS__URL"      = local.keycloak_internal_url
     "KEYCLOAK_OPTIONS__REALM"    = "overflow"
