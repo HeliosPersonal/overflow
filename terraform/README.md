@@ -21,7 +21,7 @@ state and provisions Overflow's own slice of each shared service.
 
 All `.NET` services mount `overflow-infra-config` via `envFrom`. It holds **no secrets**: connection strings
 (`CONNECTION_STRINGS__*`) come from Infisical path `/app/connections`. The PostgreSQL roles in those
-connection strings are set up by [`k8s/scripts/db-roles.sh`](../k8s/README.md#database-roles).
+connection strings are described in [`database/`](database/README.md), a separate root applied by hand.
 
 | Key | Description |
 |---|---|
@@ -112,6 +112,7 @@ terraform apply -var-file="terraform.secret.tfvars"
 ```
 1. terraform apply   (infrastructure-helios)   — shared infra: postgres, rabbitmq, etc.
 2. terraform apply   (overflow/terraform)      — databases, vhosts, ConfigMaps
+   terraform apply   (overflow/terraform/database) — database roles and grants, by hand
 3. kubectl apply -k  k8s/overlays/staging      — application pods
 ```
 
