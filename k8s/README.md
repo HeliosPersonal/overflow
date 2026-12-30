@@ -340,6 +340,10 @@ Each environment connects to the shared PostgreSQL as its own role, not as the `
 `scripts/db-roles.sh` creates the roles and changes the owner of the databases and everything in them.
 The connection strings live in Infisical (`/app/connections`); the script does not touch them.
 
+The same roles, ownership and grants are described in [`terraform/database`](../terraform/database/README.md),
+which creates them on a new cluster and is applied by hand. The script remains for handing over objects
+that `postgres` already owns, and for rollback.
+
 ### Before the change that removes the ConfigMap connection strings is merged
 
 1. Add `CONNECTION_STRINGS__MODELS_DB` to Infisical `/app/connections` in **both** `staging` and `production`:
@@ -379,5 +383,5 @@ After a database reset, run `db-roles.sh <env> apply` **and then restart the fou
 `reset-*.sh` recreates the databases as `postgres` and starts the services at once; their migrations fail,
 only log it, and do not run again until a restart.
 
-For a new database, add it to `DATABASES` in `db-roles.sh`, then run `apply`.
+For a new database, add it to `DATABASES` in `db-roles.sh` and to `terraform/database`, then run `apply`.
 `apply` sets the role password each time, so enter the same one unless you are rotating it.
