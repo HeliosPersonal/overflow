@@ -27,7 +27,7 @@ MODELS_ROLE="overflow_models"
 MODELS_DB="shared_chat_models"
 DATABASES=("${ENVIRONMENT}_profiles" "${ENVIRONMENT}_stats" "${ENVIRONMENT}_chats" "${ENVIRONMENT}_estimations")
 
-# Changes the owner of everything in the current database. REASSIGN OWNED cannot be used: PostgreSQL
+# Changes the owner of everything in the current database that someone else owns, so a second run locks nothing. REASSIGN OWNED cannot be used: PostgreSQL
 # refuses it for the bootstrap superuser. Extension members stay with their extension.
 reassign_sql() {
     local owner=$1 public_owner=$2
@@ -49,24 +49,27 @@ BEGIN
         SELECT format('ALTER SCHEMA %I OWNER TO %I', s.nspname,
                       CASE WHEN s.nspname = 'public' THEN current_setting('overflow.public_owner') ELSE owner_name END)
         FROM schemas s
+        WHERE pg_get_userbyid(s.nspowner) <> CASE WHEN s.nspname = 'public' THEN current_setting('overflow.public_owner') ELSE owner_name END
         UNION ALL
         SELECT format('ALTER %s %s OWNER TO %I',
                       CASE c.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW' WHEN 'S' THEN 'SEQUENCE'
                                      WHEN 'f' THEN 'FOREIGN TABLE' ELSE 'TABLE' END,
                       c.oid::regclass, owner_name)
         FROM pg_class c JOIN schemas s ON s.oid = c.relnamespace
-        WHERE c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+        WHERE c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f') AND pg_get_userbyid(c.relowner) <> owner_name
           -- A sequence owned by a column (serial, identity) follows its table.
           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid
                           AND (d.deptype = 'e' OR (c.relkind = 'S' AND d.deptype IN ('a', 'i'))))
         UNION ALL
         SELECT format('ALTER ROUTINE %s OWNER TO %I', p.oid::regprocedure, owner_name)
         FROM pg_proc p JOIN schemas s ON s.oid = p.pronamespace
-        WHERE NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype IN ('e', 'i'))
+        WHERE pg_get_userbyid(p.proowner) <> owner_name
+          AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype IN ('e', 'i'))
         UNION ALL
         SELECT format('ALTER TYPE %s OWNER TO %I', t.oid::regtype, owner_name)
         FROM pg_type t JOIN schemas s ON s.oid = t.typnamespace
-        WHERE (t.typtype IN ('e', 'd', 'r')
+        WHERE pg_get_userbyid(t.typowner) <> owner_name
+          AND (t.typtype IN ('e', 'd', 'r')
                OR (t.typtype = 'c' AND EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = t.typrelid AND c.relkind = 'c')))
           AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_type'::regclass AND d.objid = t.oid AND d.deptype = 'e')
     LOOP
