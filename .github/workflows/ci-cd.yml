@@ -226,7 +226,6 @@ jobs:
 
       # Terraform variables (passed as TF_VAR_* to avoid a tfvars file in CI)
       TF_VAR_pg_password:        ${{ secrets.PG_PASSWORD }}
-      TF_VAR_rabbit_password:    ${{ secrets.RABBIT_PASSWORD }}
 
     steps:
       - name: 📥 Checkout
