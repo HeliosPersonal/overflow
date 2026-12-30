@@ -326,3 +326,43 @@ For comprehensive infrastructure documentation, see:
 ---
 
 **Last Updated:** March 20, 2026
+
+## Database roles
+
+Each environment connects to the shared PostgreSQL as its own role, not as the `postgres` superuser.
+
+| Role | Owns |
+|---|---|
+| `overflow_staging` | `staging_profiles`, `staging_stats`, `staging_chats`, `staging_estimations` |
+| `overflow_production` | `production_profiles`, `production_stats`, `production_chats`, `production_estimations` |
+| `overflow_models` (no login; both roles are members) | `shared_chat_models` |
+
+`scripts/db-roles.sh` creates the roles and changes the owner of the databases and everything in them.
+The connection strings live in Infisical (`/app/connections`); the script does not touch them.
+
+### Switching an environment (staging first)
+
+1. Generate a password (`openssl rand -hex 32`) and keep it in your password manager.
+2. Run `k8s/scripts/db-roles.sh staging apply`. Running services are unaffected: they still connect as
+   `postgres`. It waits at most 5 s for a table lock; if it times out, run it again.
+3. In Infisical, environment `staging`, path `/app/connections`, set `Username=overflow_staging` and the new
+   password in `CONNECTION_STRINGS__PROFILE_DB`, `__STAT_DB`, `__CHAT_DB`, `__ESTIMATION_DB` and `__MODELS_DB`.
+4. Restart: `kubectl rollout restart deployment/profile-svc deployment/stats-svc deployment/chat-svc deployment/estimation-svc -n apps-staging`
+5. Run step 2 again. It hands over anything `postgres` created between steps 2 and 4.
+6. Check the rollout, the `/health` endpoints and the logs for `permission denied`. In `pg_stat_activity`,
+   `usename` for `datname LIKE 'staging_%'` should be `overflow_staging`.
+
+For production, repeat with `production`.
+
+### Rolling back
+
+1. In Infisical, restore the previous versions of the five connection strings (secret version history)
+   and restart the same deployments. This is enough: `postgres` can use the databases whoever owns them.
+2. Only if the ownership itself must be undone: `k8s/scripts/db-roles.sh <env> rollback`. It leaves
+   `shared_chat_models` and the roles in place, so the other environment is unaffected.
+
+### Later
+
+Run `db-roles.sh <env> apply` again after a database reset (`reset-*.sh` recreates the databases as
+`postgres`, and the services cannot create tables until you do) and after adding a database.
+`apply` sets the role password each time, so enter the same one unless you are rotating it.
